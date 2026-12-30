@@ -1,0 +1,8 @@
+{
+  "name": "Mod Manager",
+  "description": "Shows all your mods inside the game: what they do, their settings, new versions and new mods. Turns them on and off, and removes them without a trace.",
+  "author": "MrKoby07",
+  "homepage": "https://github.com/Master3307/BHL-Mod-Manager",
+  "license": "MIT",
+  "updates": "https://github.com/Master3307/BHL-Mod-Manager"
+}

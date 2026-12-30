@@ -1,0 +1,134 @@
+{
+  "mods": [
+    {
+      "guid": "de.mrkoby07.bhl.armorcolors",
+      "name": "Armor Colors",
+      "author": "MrKoby07",
+      "description": "Dye the armor you wear. Two arrows beside your character in the inventory change the color.",
+      "version": "0.1.0",
+      "link": "https://github.com/Master3307/BHL-Armor-Colors",
+      "download": "https://github.com/Master3307/BHL-Armor-Colors/releases/download/v0.1.0/BHLArmorColors.dll",
+      "sha256": "5e02a2284bf01b26736545a355edb7144c0cf75db6197565e044e59433534d4c"
+    },
+    {
+      "guid": "de.mrkoby07.bhl.cheatmenu",
+      "name": "Cheat Menu",
+      "author": "MrKoby07",
+      "description": "Gold, levels, skills and switches such as endless potions, in one window. Everything is off until you switch it on.",
+      "version": "0.1.0",
+      "link": "https://github.com/Master3307/BHL-Cheat-Menu",
+      "download": "https://github.com/Master3307/BHL-Cheat-Menu/releases/download/v0.1.0/BHLCheatMenu.dll",
+      "sha256": "c5d1849ebfac298622a173ffef808be3fa199689d7e9a9d3602bb73bf26b1fca"
+    },
+    {
+      "guid": "de.mrkoby07.bhl.creativeworld",
+      "name": "Creative World",
+      "author": "MrKoby07",
+      "description": "An empty meadow to try things out, on the map under Eston. Dying there costs no gold.",
+      "version": "0.1.0",
+      "link": "https://github.com/Master3307/BHL-Creative-World",
+      "download": "https://github.com/Master3307/BHL-Creative-World/releases/download/v0.1.0/BHLCreativeWorld.dll",
+      "sha256": "2da59db72d7ab90ad2163d67044329141677e89cf7e83eb408cf2f6be0671ecd"
+    },
+    {
+      "guid": "de.mrkoby07.bhl.dropsandshops",
+      "name": "Drops and Shops",
+      "author": "MrKoby07",
+      "description": "Shops sell every item, with the legendary ones, and enemies drop equipment more often. How much is up to you.",
+      "version": "0.1.0",
+      "link": "https://github.com/Master3307/BHL-Drops-And-Shops",
+      "download": "https://github.com/Master3307/BHL-Drops-And-Shops/releases/download/v0.1.0/BHLDropsAndShops.dll",
+      "sha256": "ea2e148beff97940115bf76f5ae099704b791da1e60628501c53081f322dce12"
+    },
+    {
+      "guid": "de.mrkoby07.bhl.enemyspawner",
+      "name": "Enemy Spawner",
+      "author": "MrKoby07",
+      "description": "Puts any enemy or boss next to you. Townspeople are safe from them, unless the game's Crazy Mode is on.",
+      "version": "0.1.0",
+      "link": "https://github.com/Master3307/BHL-Enemy-Spawner",
+      "download": "https://github.com/Master3307/BHL-Enemy-Spawner/releases/download/v0.1.0/BHLEnemySpawner.dll",
+      "sha256": "8e65d51a430925c8404a2505473e0ac2b9d0a7f70e9014ca5b1a46e4a72d609c"
+    },
+    {
+      "guid": "de.mrkoby07.bhl.haircolors",
+      "name": "Hair Colors",
+      "author": "MrKoby07",
+      "description": "More hairstyles, beards and hair colors for your character, in the game's own customizer.",
+      "version": "0.1.0",
+      "link": "https://github.com/Master3307/BHL-Hair-Colors",
+      "download": "https://github.com/Master3307/BHL-Hair-Colors/releases/download/v0.1.0/BHLHairColors.dll",
+      "sha256": "2cdfb15802a2cf5ebb2f855f364d76027fa8d77e21544df8e9ef87ff1dc8710e"
+    },
+    {
+      "guid": "de.mrkoby07.bhl.itemspawner",
+      "name": "Item Spawner",
+      "author": "MrKoby07",
+      "description": "A grid with every item in the game. Click one and it is in your inventory.",
+      "version": "0.1.0",
+      "link": "https://github.com/Master3307/BHL-Item-Spawner",
+      "download": "https://github.com/Master3307/BHL-Item-Spawner/releases/download/v0.1.0/BHLItemSpawner.dll",
+      "sha256": "ddc0f2ee1e501a8333a3ba0edd29014f8a7a1028c376ee29f4ad615539086720"
+    },
+    {
+      "guid": "de.mrkoby07.bhl.library",
+      "name": "Library",
+      "author": "MrKoby07",
+      "description": "The shared engine for mods. They add and change things through it, so they don't get in each other's way. It does nothing by itself.",
+      "version": "0.1.0",
+      "link": "https://github.com/Master3307/BHL-Library",
+      "download": "https://github.com/Master3307/BHL-Library/releases/download/v0.1.0/BHLLibrary.dll",
+      "sha256": "da1347480d7626481cbaba4dd9ba823927678890242c2dab9dcae07a36716fcc"
+    },
+    {
+      "guid": "de.mrkoby07.bhl.modmanager",
+      "name": "Mod Manager",
+      "author": "MrKoby07",
+      "description": "Shows all your mods inside the game: what they do, their settings, new versions and new mods. Turns them on and off, and removes them without a trace.",
+      "version": "0.1.0",
+      "link": "https://github.com/Master3307/BHL-Mod-Manager",
+      "download": "https://github.com/Master3307/BHL-Mod-Manager/releases/download/v0.1.0/BHLModManager.dll",
+      "sha256": "454744e95e72ca9dea8d72aac9a7af4574d7883173f460ff840349cfdce8f2c6"
+    },
+    {
+      "guid": "de.mrkoby07.bhl.outfits",
+      "name": "NPC Outfits",
+      "author": "MrKoby07",
+      "description": "Wear what the people of the game wear: the blacksmith's apron, the king's crown, a queen's gown and 12 more outfits. Shops with armor sell them.",
+      "version": "0.2.0",
+      "link": "https://github.com/Master3307/BHL-NPC-Outfits",
+      "download": "https://github.com/Master3307/BHL-NPC-Outfits/releases/download/v0.2.0/BHLOutfits.dll",
+      "sha256": "10fc18deb9e5e40c3dc1b3f3f2ba6c184ae2b9afc1b592f0671a676809ca66cc"
+    },
+    {
+      "guid": "de.mrkoby07.bhl.questplaces",
+      "name": "Quest Places",
+      "author": "MrKoby07",
+      "description": "Places that vanish after their quest stay on the map, to play them again. Your progress stays as it is.",
+      "version": "0.1.0",
+      "link": "https://github.com/Master3307/BHL-Quest-Places",
+      "download": "https://github.com/Master3307/BHL-Quest-Places/releases/download/v0.1.0/BHLQuestPlaces.dll",
+      "sha256": "0bf2aa4dad2be524e22a1c50b7906359389a964daf51b8936f74a49d43059c69"
+    },
+    {
+      "guid": "de.mrkoby07.bhl.scrolling",
+      "name": "Scrolling",
+      "author": "MrKoby07",
+      "description": "Scroll through your inventory, attributes and characters with the mouse wheel or a scroll bar.",
+      "version": "0.1.0",
+      "link": "https://github.com/Master3307/BHL-Scrolling",
+      "download": "https://github.com/Master3307/BHL-Scrolling/releases/download/v0.1.0/BHLScrolling.dll",
+      "sha256": "5762851d548d327ee32e63a9f105444fa4c338e877f8165682658c9957756a11"
+    },
+    {
+      "guid": "de.mrkoby07.bhl.smalltalk",
+      "name": "Small Talk",
+      "author": "MrKoby07",
+      "description": "People notice what you wear, and tell you what they think of it.",
+      "version": "0.1.0",
+      "link": "https://github.com/Master3307/BHL-Small-Talk",
+      "download": "https://github.com/Master3307/BHL-Small-Talk/releases/download/v0.1.0/BHLSmallTalk.dll",
+      "sha256": "e261ef689211084a4195e72c17a8e6cb4a44f4a40402b8bf77ca4f050d6c949b"
+    }
+  ]
+}
