@@ -357,6 +357,18 @@ public abstract class Panel : MonoBehaviour
         return text.Sum(letter => Glyph(letter, out c) ? c.advance : 0);
     }
 
+    /// <summary>A long text as the lines it takes up at this size, for a list that scrolls.</summary>
+    protected static List<string> Lines(string text, float size, float width)
+    {
+        return font ? Wrap(text, width * font.fontSize / size) : new List<string>();
+    }
+
+    /// <summary>How wide a text is at this size.</summary>
+    protected static float Long(string text, float size)
+    {
+        return font ? Length(text) * size / font.fontSize : 0;
+    }
+
     private static List<string> Wrap(string text, float width)
     {
         var lines = new List<string>();
@@ -366,6 +378,20 @@ public abstract class Panel : MonoBehaviour
             foreach (var word in paragraph.Split(' '))
             {
                 var longer = row == "" ? word : row + " " + word;
+                // A word that is wider than a whole line, such as an address, is cut.
+                if (Length(word) > width)
+                {
+                    foreach (var letter in row == "" ? word : " " + word)
+                    {
+                        if (row != "" && Length(row + letter) > width)
+                        {
+                            lines.Add(row);
+                            row = "";
+                        }
+                        row += letter;
+                    }
+                    continue;
+                }
                 if (row != "" && Length(longer) > width)
                 {
                     lines.Add(row);

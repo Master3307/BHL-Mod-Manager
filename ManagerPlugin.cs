@@ -21,7 +21,7 @@ public class Loaded
 }
 
 /// <summary>Shows, updates, switches and removes mods inside the game.</summary>
-[BepInPlugin("de.mrkoby07.bhl.modmanager", "BHL Mod Manager", "1.2.0")]
+[BepInPlugin("de.mrkoby07.bhl.modmanager", "BHL Mod Manager", "1.3.0")]
 public class ManagerPlugin : BaseUnityPlugin
 {
     // The list of mods is a project of its own, so new mods show up without a new version of the manager.
@@ -48,6 +48,7 @@ public class ManagerPlugin : BaseUnityPlugin
     public ConfigEntry<bool> Look;
 
     private readonly Dictionary<string, Loaded> pictures = new Dictionary<string, Loaded>();
+    private readonly Dictionary<string, Changelog> changelogs = new Dictionary<string, Changelog>();
     private ConfigEntry<KeyCode> key;
     private ConfigEntry<bool> button;
     private bool asked, shared;
@@ -262,6 +263,7 @@ public class ManagerPlugin : BaseUnityPlugin
     {
         asked = Looking = true;
         ListNote = "Loading...";
+        changelogs.Clear();
         yield return Download.Get(ListFolder + "mods.json", Download.MaxText, (data, wrong) =>
         {
             ListNote = wrong == "missing" ? "The list of mods isn't online yet." : wrong;
@@ -297,6 +299,29 @@ public class ManagerPlugin : BaseUnityPlugin
             else Destroy(texture);
         }));
         return picture;
+    }
+
+    /// <summary>What was new in each version. The first call starts loading it, later ones give the same object.</summary>
+    /// <param name="project">"owner/project" on GitHub.</param>
+    public Changelog Changes(string project)
+    {
+        Changelog changes;
+        // After a failure, opening it again is a new try.
+        if (changelogs.TryGetValue(project, out changes) && changes.Problem == null) return changes;
+        changelogs[project] = changes = new Changelog();
+        StartCoroutine(Download.Get("https://api.github.com/repos/" + project + "/releases?per_page=100", Download.MaxText, (data, wrong) =>
+        {
+            try
+            {
+                if (wrong == null) changes.Entries = Changelog.Parse(Encoding.UTF8.GetString(data));
+            }
+            catch (FormatException)
+            {
+                wrong = "GitHub gave an answer that can't be read.";
+            }
+            changes.Problem = wrong == "missing" || wrong == null && changes.Entries.Length == 0 ? "This mod has no changelog yet." : wrong;
+        }));
+        return changes;
     }
 
     public static string FileName(Mod mod)

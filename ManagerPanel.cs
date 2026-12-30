@@ -24,6 +24,19 @@ public partial class ManagerPanel : Panel
     private bool sure, busy, others;
     private int othersScroll;
 
+    // The changelog on the right side, while one is open.
+    private Changelog changes;
+    private List<Shown> changeLines;
+    private float changeWidth;
+    private int changeScroll;
+
+    private class Shown
+    {
+        public string Mark = "", Text = "";
+        public float Left, MarkWidth, Size = 21;
+        public Color Colour = Color.white;
+    }
+
     // The settings page: headings are texts, everything else is a setting.
     private List<object> settings;
     private ConfigFile file;
@@ -81,10 +94,11 @@ public partial class ManagerPanel : Panel
             return;
         }
         if (Input.GetKeyDown(KeyCode.Escape) && waiting != null) return;
-        if (Input.GetKeyDown(KeyCode.Escape) && others)
+        if (Input.GetKeyDown(KeyCode.Escape) && (others || changes != null))
         {
             Sound();
             others = false;
+            changes = null;
             return;
         }
         base.Update();
@@ -143,6 +157,7 @@ public partial class ManagerPanel : Panel
             chosen = scroll = 0;
             note = null;
             sure = others = false;
+            changes = null;
         }
         if (tab == 0) DrawMine();
         else if (tab == 1) DrawList();
@@ -161,6 +176,7 @@ public partial class ManagerPanel : Panel
             if (!Pressed(place)) return;
             chosen = i;
             sure = others = false;
+            changes = null;
             note = null;
         });
         chosen = Mathf.Clamp(chosen, 0, Mathf.Max(0, count - 1));
@@ -188,8 +204,14 @@ public partial class ManagerPanel : Panel
             DrawOthers(mod, x, width);
             return;
         }
+        if (changes != null)
+        {
+            DrawChanges(mod.Name, mod.Version, x, width);
+            return;
+        }
         Heading(x, width, mod.Icon, mod.Name, "Version " + mod.Version + (string.IsNullOrEmpty(about.author) ? "" : " by " + about.author),
-            string.IsNullOrEmpty(about.license) ? "" : "License: " + about.license, mod.Guid);
+            string.IsNullOrEmpty(about.license) ? "" : "License: " + about.license, mod.Guid,
+            Download.Project(about.updates) ?? Download.Project(about.homepage));
         Write(new Rect(x, 200, width, 92), string.IsNullOrEmpty(about.description) ? "This mod doesn't say anything about itself." : about.description, 23, Color.white, TextAnchor.UpperLeft, true);
         Write(new Rect(x, 294, width, 46), Abilities(mod.Findings), 19, mod.Findings.Any(f => f.Danger) ? Red : Grey, TextAnchor.UpperLeft, true);
         var lacks = manager.Lacks(mod);
@@ -312,6 +334,64 @@ public partial class ManagerPanel : Panel
         scroll = Mathf.Max(0, chosen - 5);
     }
 
+    /// <summary>What was new in every version, the newest at the top.</summary>
+    /// <param name="mine">The version that is installed, or null.</param>
+    private void DrawChanges(string name, Version mine, float x, float width)
+    {
+        Write(new Rect(x, 62, width - 170, 40), name + ": Changelog", 32, Color.white, TextAnchor.MiddleLeft);
+        if (changes.Entries == null || changes.Entries.Length == 0) Write(new Rect(x, 114, width, 396), changes.Problem ?? "Loading...", 25, Grey, TextAnchor.MiddleCenter, true);
+        else
+        {
+            // Broken into lines once, not in every frame, and again if the game's window changes its shape.
+            if (changeLines == null || changeWidth != width)
+            {
+                changeWidth = width;
+                changeLines = new List<Shown>();
+                foreach (var entry in changes.Entries)
+                {
+                    if (changeLines.Count > 0) changeLines.Add(new Shown());
+                    var yours = mine != null && entry.Version == mine.ToString();
+                    changeLines.Add(new Shown { Text = "Version " + entry.Version + (entry.Date == "" ? "" : ", " + entry.Date) + (yours ? " (you have this one)" : ""), Colour = Gold });
+                    // The bar takes some of the width.
+                    foreach (var line in entry.Lines) Break(line, width - 40);
+                }
+            }
+            var place = new Rect(x, 114, width, 396);
+            // Lines of text are low, so one step of the wheel is three of them.
+            if (Event.current.type == EventType.ScrollWheel && Over(place)) changeScroll += Event.current.delta.y > 0 ? 2 : -2;
+            Rows(place, changeLines.Count, 26, ref changeScroll, (i, row) =>
+            {
+                var line = changeLines[i];
+                Write(new Rect(row.x + line.Left - line.MarkWidth, row.y, line.MarkWidth, row.height), line.Mark, line.Size, line.Colour, TextAnchor.MiddleLeft);
+                Write(new Rect(row.x + line.Left, row.y, row.width - line.Left, row.height), line.Text, line.Size, line.Colour, TextAnchor.MiddleLeft);
+            });
+        }
+        Note(note ?? "What was new in each version. The newest is at the top.", Width - 80);
+        // Up here, a second click too many hits nothing. Further down are "Turn off" and "Remove".
+        if (Button(new Rect(x + width - 150, 62, 150, 42), "Back", false, 21)) changes = null;
+    }
+
+    // One line of the changelog, as the lines it takes up in the window.
+    private void Break(Markdown.Line line, float width)
+    {
+        var heading = line.Kind == Markdown.Kind.Heading;
+        var size = heading ? 24 : line.Kind == Markdown.Kind.Code ? 19 : 21;
+        // Somebody may nest a list deeper than there is room.
+        var left = Mathf.Min(line.Depth, 8) * 22f;
+        // The spaces in front of code mean something, but breaking a text into lines loses them.
+        if (line.Kind == Markdown.Kind.Code) left += Mathf.Min(line.Text.Length - line.Text.TrimStart().Length, 24) * 7;
+        var mark = Long(line.Mark, size);
+        foreach (var text in Lines(line.Text, size, width - left - mark))
+        {
+            changeLines.Add(new Shown
+            {
+                Mark = line.Mark, Text = text, Left = left + mark, MarkWidth = mark, Size = size,
+                Colour = heading ? new Color(1, .93f, .75f) : line.Kind == Markdown.Kind.Text ? Color.white : line.Kind == Markdown.Kind.Quote ? new Color(.75f, .74f, .7f) : new Color(.72f, .85f, .95f)
+            });
+            line = new Markdown.Line { Kind = line.Kind };
+        }
+    }
+
     private System.Collections.IEnumerator TurnOn(Mod mod)
     {
         Try(() => manager.Switch(mod));
@@ -338,13 +418,19 @@ public partial class ManagerPanel : Panel
             Write(new Rect(row.x + 74, row.y + 37, row.width - 82, 24), have == null ? "by " + list[i].author : "You have it", 19, have == null ? Grey : Green, TextAnchor.MiddleLeft);
         });
         if (list.Length == 0) Write(new Rect(30, 64, Width - 60, 450), manager.ListNote ?? "No mods yet.", 27, Grey, TextAnchor.MiddleCenter);
+        else if (changes != null)
+        {
+            var have = manager.Mods.FirstOrDefault(m => m.Guid == list[chosen].guid);
+            DrawChanges(list[chosen].name, have == null ? null : have.Version, Side + 16, Width - Side - 50);
+            return;
+        }
         else
         {
             var entry = list[chosen];
             var have = manager.Mods.FirstOrDefault(m => m.Guid == entry.guid);
             var x = Side + 16;
             var width = Width - x - 34;
-            Heading(x, width, null, entry.name, "Version " + entry.version + " by " + entry.author, entry.needs.Length == 0 ? "Checked" : "Checked. Needs " + string.Join(", ", entry.needs), entry.guid);
+            Heading(x, width, null, entry.name, "Version " + entry.version + " by " + entry.author, entry.needs.Length == 0 ? "Checked" : "Checked. Needs " + string.Join(", ", entry.needs), entry.guid, Download.Project(entry.link));
             Icon(new Rect(x, 66, 124, 124), have, entry);
             // The picture keeps its place while it loads, so the text never moves.
             var wide = entry.picture == null ? 0 : Mathf.Min(width * .46f, 400);
@@ -408,14 +494,20 @@ public partial class ManagerPanel : Panel
         }
     }
 
-    private void Heading(float x, float width, Texture2D icon, string name, string second, string third, string guid)
+    private void Heading(float x, float width, Texture2D icon, string name, string second, string third, string guid, string project)
     {
         Picture(new Rect(x, 66, 124, 124), icon, name);
         Write(new Rect(x + 140, 68, width - 140, 46), name, 36, Color.white, TextAnchor.MiddleLeft);
         Write(new Rect(x + 140, 116, width - 140, 30), second, 22, Gold, TextAnchor.MiddleLeft);
-        Write(new Rect(x + 140, 145, width - 140, 26), third, 20, Grey, TextAnchor.MiddleLeft);
+        Write(new Rect(x + 140, 145, width - 300, 26), third, 20, Grey, TextAnchor.MiddleLeft);
         // Whoever makes mods needs it, to name this one as a dependency.
-        Write(new Rect(x + 140, 169, width - 140, 22), guid, 16, Grey, TextAnchor.MiddleLeft);
+        Write(new Rect(x + 140, 169, width - 300, 22), guid, 16, Grey, TextAnchor.MiddleLeft);
+        if (project == null || !Button(new Rect(x + width - 150, 146, 150, 44), "Changelog", false, 21)) return;
+        changes = manager.Changes(project);
+        changeLines = null;
+        changeScroll = 0;
+        sure = false;
+        note = null;
     }
 
     // The icon of a mod on the list: from the mod itself if it is there, otherwise from beside the list.
