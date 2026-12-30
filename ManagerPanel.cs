@@ -8,9 +8,10 @@ using HarmonyLib;
 using UnityEngine;
 
 /// <summary>The window: a list of mods on the left, the chosen one on the right.</summary>
-public class ManagerPanel : Panel
+public partial class ManagerPanel : Panel
 {
     private const float Side = 400;
+    private static readonly string[] Tabs = { "My mods", "Get mods", "Keys", "Log", "Menus" };
 
     private static readonly Color Green = new Color(.55f, .9f, .35f), Gold = new Color(1, .82f, .35f);
     private static Texture2D piece;
@@ -41,17 +42,21 @@ public class ManagerPanel : Panel
     /// <summary>The button that opens the window.</summary>
     public static void Piece(Rect place)
     {
-        if (!piece)
-        {
-            piece = new Texture2D(2, 2, TextureFormat.RGBA32, true);
-            using (var stream = typeof(ManagerPanel).Assembly.GetManifestResourceStream("button.png"))
-            {
-                var data = new byte[stream.Length];
-                stream.Read(data, 0, data.Length);
-                piece.LoadImage(data);
-            }
-        }
+        if (!piece) piece = Load("button.png");
         GUI.DrawTexture(place, piece);
+    }
+
+    /// <summary>One of the pictures inside this mod.</summary>
+    public static Texture2D Load(string name)
+    {
+        var picture = new Texture2D(2, 2, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
+        using (var stream = typeof(ManagerPanel).Assembly.GetManifestResourceStream(name))
+        {
+            var data = new byte[stream.Length];
+            stream.Read(data, 0, data.Length);
+            picture.LoadImage(data);
+        }
+        return picture;
     }
 
     protected override void Update()
@@ -64,6 +69,7 @@ public class ManagerPanel : Panel
             else if (typing != null) typing = null;
             return;
         }
+        if (Input.GetKeyDown(KeyCode.Escape) && waiting != null) return;
         if (Input.GetKeyDown(KeyCode.Escape) && others)
         {
             others = false;
@@ -87,6 +93,13 @@ public class ManagerPanel : Panel
         }
     }
 
+    // Without a new key, everything stays as it was.
+    private void StopWaiting()
+    {
+        waiting = null;
+        Resume();
+    }
+
     private void Resume()
     {
         foreach (var plugin in paused) plugin.enabled = true;
@@ -101,16 +114,28 @@ public class ManagerPanel : Panel
             DrawSettings();
             return;
         }
-        for (var i = 0; i < 2; i++)
+        // The library's menu of menus is a window of its own, which has the manager in it too.
+        var menus = manager.Menus;
+        for (var i = 0; i < (menus == null ? Tabs.Length - 1 : Tabs.Length); i++)
         {
-            if (!Tab(new Rect(170 + i * 154, 4, 150, 36), i == 0 ? "My mods" : "Get mods", i, tab == i) || tab == i) continue;
+            if (!Tab(new Rect(170 + i * 124, 4, 120, 36), Tabs[i], i % 3, tab == i) || tab == i) continue;
+            StopWaiting();
+            if (i == Tabs.Length - 1)
+            {
+                menus();
+                return;
+            }
             tab = i;
+            read = null;
+            follow = true;
             chosen = scroll = 0;
             note = null;
             sure = others = false;
         }
         if (tab == 0) DrawMine();
-        else DrawList();
+        else if (tab == 1) DrawList();
+        else if (tab == 2) DrawKeys();
+        else DrawLog();
     }
 
     // The left side. Returns the line under the pointer that was clicked, or -1.
@@ -193,21 +218,31 @@ public class ManagerPanel : Panel
         }
         else if (Button(middle, mod.Update != null ? "Update to " + mod.Update.Version : "No update", mod.Update != null, 23, mod.Update != null && !busy))
             Run(Install(mod.Update.Link, ManagerPlugin.FileName(mod), mod.Update.Fingerprint, mod));
-        if (Button(new Rect(x + 2 * (third + 10), 456, third, 54), sure ? "Really remove?" : "Remove", sure, 23, !busy)) Try(() =>
+        RemoveButton(new Rect(x + 2 * (third + 10), 456, third, 54), mod);
+        var updates = mods.Count(m => m.Update != null);
+        if (Button(new Rect(Width - 330, 588, 280, 60), updates > 0 ? "Update all (" + updates + ")" : "No updates", updates > 0, 23, updates > 0 && !busy)) Run(manager.UpdateAll(say => note = say));
+        Note(note ?? (problem != "" ? problem : manager.Restart ? "Start the game again to see your changes." : "Click a mod to see what it does."), Width - 390);
+    }
+
+    // Asks once more before it does anything.
+    private void RemoveButton(Rect place, Mod mod)
+    {
+        if (Button(place, sure ? "Really remove?" : "Remove", sure, 23, !busy)) Try(() =>
         {
             if (!sure)
             {
+                var users = string.Join(" and ", manager.Users(mod).Select(u => u.Name).ToArray());
                 sure = true;
-                note = "This removes " + mod.Name + " and its settings." + (users.Count > 0 ? " " + names + " can't start without it." : "") + " Click again if you are sure.";
+                note = "This removes " + mod.Name + " and its settings." + (users != "" ? " " + users + " can't start without it." : "") + " Click again if you are sure.";
                 return;
             }
             sure = false;
             mod.Remove(Paths.ConfigPath);
-            mods.Remove(mod);
+            manager.Mods.Remove(mod);
             manager.Restart = true;
+            manager.Say("Removed " + mod.Name + " " + mod.Version);
             note = mod.Name + " is gone from the next start of the game.";
         });
-        Note(note ?? (problem != "" ? problem : manager.Restart ? "Start the game again to see your changes." : "Click a mod to see what it does."), Width - 80);
     }
 
     private static string Count(int mods)
@@ -300,7 +335,8 @@ public class ManagerPanel : Panel
                 FadeIn(place, manager.Picture(entry.picture));
             }
             var half = (width - 10) / 2;
-            if (Button(new Rect(x, 456, half, 54), have == null ? "Install" : "You have it", false, 23, have == null && !busy))
+            if (have != null) RemoveButton(new Rect(x, 456, half, 54), have);
+            else if (Button(new Rect(x, 456, half, 54), "Install", false, 23, !busy))
                 Run(Install(entry.download, entry.download.Substring(entry.download.LastIndexOf('/') + 1), entry.sha256, null));
             if (Button(new Rect(x + half + 10, 456, half, 54), "Website", false, 23, Web(entry.link))) Application.OpenURL(entry.link);
         }
@@ -438,6 +474,7 @@ public class ManagerPanel : Panel
     // Another key can solve a clash or make a new one.
     private void CloseSettings()
     {
+        StopWaiting();
         settings = null;
         note = null;
         manager.FindProblems();
@@ -480,9 +517,9 @@ public class ManagerPanel : Panel
         {
             if (Button(place, (bool)setting.BoxedValue ? "On" : "Off", (bool)setting.BoxedValue, 24)) setting.BoxedValue = !(bool)setting.BoxedValue;
         }
-        else if (type == typeof(KeyCode) || type == typeof(KeyboardShortcut))
+        else if (IsKey(setting))
         {
-            if (!Button(place, waiting == setting ? "Press a key" : setting.GetSerializedValue(), waiting == setting, 24)) return;
+            if (!Button(place, waiting == setting ? "Press a key" : Shortcut(setting).MainKey == KeyCode.None ? "No key" : setting.GetSerializedValue(), waiting == setting, 24)) return;
             typing = null;
             if (waiting == null) Pause();
             waiting = setting;
@@ -565,8 +602,10 @@ public class ManagerPanel : Panel
         if (now.type != EventType.KeyDown) return;
         if (waiting != null && now.keyCode != KeyCode.None)
         {
-            if (now.keyCode != KeyCode.Escape) waiting.BoxedValue = waiting.SettingType == typeof(KeyCode) ? now.keyCode : (object)new KeyboardShortcut(now.keyCode);
+            var key = now.keyCode == KeyCode.Backspace ? KeyCode.None : now.keyCode;
+            if (key != KeyCode.Escape) waiting.BoxedValue = waiting.SettingType == typeof(KeyCode) ? key : (object)new KeyboardShortcut(key);
             waiting = null;
+            manager.FindProblems();
             resumeFrame = Time.frameCount;
             now.Use();
         }

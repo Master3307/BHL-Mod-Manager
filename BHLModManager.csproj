@@ -11,6 +11,6 @@
   </ItemGroup>
   <ItemGroup>
     <!-- The mod manager reads these out of the .dll, so there is only one file to share. -->
-    <EmbeddedResource Include="mod.json;icon.png;button.png" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="mod.json;icon.png;button.png;mods.png" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

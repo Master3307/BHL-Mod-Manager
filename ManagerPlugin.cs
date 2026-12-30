@@ -21,13 +21,14 @@ public class Loaded
 }
 
 /// <summary>Shows, updates, switches and removes mods inside the game.</summary>
-[BepInPlugin("de.mrkoby07.bhl.modmanager", "BHL Mod Manager", "0.2.1")]
+[BepInPlugin("de.mrkoby07.bhl.modmanager", "BHL Mod Manager", "1.0.0")]
 public class ManagerPlugin : BaseUnityPlugin
 {
     // The list of mods is a project of its own, so new mods show up without a new version of the manager.
     private const string ListFolder = "https://raw.githubusercontent.com/Master3307/BHL-Mod-List/master/";
 
     public static ManagerPlugin Me;
+    public static readonly LogBook Log = new LogBook();
 
     public List<Mod> Mods;
     public Listed[] Checked = new Listed[0];
@@ -51,19 +52,21 @@ public class ManagerPlugin : BaseUnityPlugin
     private void Awake()
     {
         Me = this;
+        Log.Start();
         key = Config.Bind("General", "Key", KeyCode.F1, "Opens and closes the mod manager.");
-        button = Config.Bind("General", "Show the button", true, "The puzzle piece on the map and beside your characters.");
-        Look = Config.Bind("Updates", "Look for updates", true, "Asks GitHub for new versions when you open the manager for the first time after a start. Nothing is installed by itself.");
+        button = Config.Bind("General", "Show the button", true, "The puzzle piece on the map and with your characters.");
+        Look = Config.Bind("Updates", "Look for updates", true, "Looks for new versions when you open the manager for the first time after a start. Nothing is installed by itself.");
 
         Mod.CleanUp(Paths.PluginPath);
         var harmony = new Harmony(Info.Metadata.GUID);
         Panel.Install(harmony);
-        foreach (var type in new[] { "MotherBrain_Map", "MotherBrain_FileIO" })
-            harmony.Patch(AccessTools.Method(type + ":Update"), prefix: new HarmonyMethod(typeof(ManagerPlugin), nameof(BeforeUpdate)));
+        harmony.Patch(AccessTools.Method("MotherBrain_Map:Update"), prefix: new HarmonyMethod(typeof(ManagerPlugin), nameof(BeforeMap)));
+        harmony.Patch(AccessTools.Method("MotherBrain_FileIO:Update"), prefix: new HarmonyMethod(typeof(ManagerPlugin), nameof(BeforeCharacters)));
     }
 
     private void Update()
     {
+        Log.Update();
         if (Input.GetKeyDown(key.Value)) OpenMenu();
     }
 
@@ -75,6 +78,23 @@ public class ManagerPlugin : BaseUnityPlugin
         if (asked || !Look.Value) return;
         asked = true;
         StartCoroutine(Ask());
+    }
+
+    /// <summary>Opens the library's menu of all menus. Null if there is no library, or one from before it had that.</summary>
+    public Action Menus
+    {
+        get
+        {
+            PluginInfo library;
+            if (!Chainloader.PluginInfos.TryGetValue("de.mrkoby07.bhl.library", out library) || !library.Instance) return null;
+            var open = library.Instance.GetType().GetMethod("OpenMenu", Type.EmptyTypes);
+            return open == null ? (Action)null : () => open.Invoke(library.Instance, null);
+        }
+    }
+
+    public void Say(string text)
+    {
+        Logger.LogInfo(text);
     }
 
     /// <summary>Asks the library, if it is there. The manager also works without it.</summary>
@@ -124,6 +144,7 @@ public class ManagerPlugin : BaseUnityPlugin
     public void Switch(Mod mod)
     {
         mod.Switch();
+        Say("Turned " + (mod.IsOn ? "on " : "off ") + mod.Name);
         mod.Changed = mod.IsOn != (bool)mod.Running;
         Restart = true;
     }
@@ -167,6 +188,30 @@ public class ManagerPlugin : BaseUnityPlugin
         if (ready != null) say(ready.Name + (tried.Count == 0 ? " is" : " and all it needs are") + " there the next time you start the game.");
     }
 
+    /// <summary>Installs every new version that was found, one after the other. One that fails doesn't stop the rest.</summary>
+    public IEnumerator UpdateAll(Action<string> say)
+    {
+        var all = Mods.Where(m => m.Update != null).Select(m => m.Guid).ToArray();
+        var failed = new List<string>();
+        for (var i = 0; i < all.Length; i++)
+        {
+            var mod = Find(all[i]);
+            // Somebody may have removed it since, or another one needed it and brought it along.
+            if (mod == null || mod.Update == null) continue;
+            var step = "Updating " + mod.Name + " (" + (i + 1) + " of " + all.Length + ")...";
+            say(step);
+            var answer = "";
+            yield return Fetch(mod.Update.Link, FileName(mod), mod.Update.Fingerprint, mod, text => answer = text);
+            mod = Find(all[i]);
+            if (mod == null) continue;
+            if (mod.Update != null) failed.Add(mod.Name + " was not updated: " + answer);
+            // The new version may need something the old one didn't.
+            else yield return Complete(mod.Guid, text => answer = text);
+            if (mod.Update == null && Lacks(Find(mod.Guid))) failed.Add(answer);
+        }
+        say(failed.Count > 0 ? string.Join(" ", failed.ToArray()) : "Everything is up to date the next time you start the game.");
+    }
+
     // The checked list comes first. The link in the mod's own description is only for what isn't on it.
     private IEnumerator Get(Other need, Action<string> say)
     {
@@ -185,7 +230,7 @@ public class ManagerPlugin : BaseUnityPlugin
         if (found != null) yield return Fetch(found.Link, found.File, found.Fingerprint, Find(need.guid), say, need.guid);
     }
 
-    /// <summary>Loads the checked list, then asks for every mod that has a link, one after the other.</summary>
+    /// <summary>Loads the checked list and looks for new versions: on the list, or else at the mod's own link.</summary>
     public IEnumerator Ask()
     {
         asked = true;
@@ -195,7 +240,13 @@ public class ManagerPlugin : BaseUnityPlugin
             ListNote = wrong == "missing" ? "The list of mods isn't online yet." : wrong;
             if (wrong == null) Checked = Download.ParseList(Encoding.UTF8.GetString(data));
         });
-        foreach (var mod in Mods.Where(m => Download.Project(m.Details.updates) != null).ToArray())
+        foreach (var mod in Mods)
+        {
+            var listed = Checked.FirstOrDefault(c => c.guid == mod.Guid);
+            if (listed != null) mod.Update = Download.Newer(listed, mod.Version);
+        }
+        // GitHub only answers 60 questions an hour, so it is only asked about what isn't on the list.
+        foreach (var mod in Mods.Where(m => Checked.All(c => c.guid != m.Guid) && Download.Project(m.Details.updates) != null).ToArray())
         {
             yield return Download.Newest(mod.Details.updates, FileName(mod), (release, wrong) =>
             {
@@ -248,6 +299,7 @@ public class ManagerPlugin : BaseUnityPlugin
                     wrong = "The game's folder can't be changed.";
                 }
             }
+            Say(wrong == null ? "Installed " + file : "Did not install " + file + ": " + wrong);
             if (wrong != null)
             {
                 say(wrong == "missing" ? "The file is not there any more." : wrong);
@@ -273,18 +325,18 @@ public class ManagerPlugin : BaseUnityPlugin
         });
     }
 
-    // In line with the game's own icons and as big as they are: the two in the bottom left corner of the map, the gears
-    // beside the characters. The picture has a margin, so its place is larger. In parts of a screen 540 high.
+    // On the map: in line with the game's two icons in the bottom left corner and as big as they are. The picture has a
+    // margin, so its place is larger. In parts of a screen 540 high.
     private static Rect Place()
     {
         var one = Screen.height / 540f;
-        return Panel.Map ? new Rect(151 * one, 476 * one, 56 * one, 56 * one) : new Rect(12 * one, 455 * one, 72 * one, 72 * one);
+        return new Rect(151 * one, 476 * one, 56 * one, 56 * one);
     }
 
     /// <summary>Stands in front of the game, so that the click doesn't also reach what is behind the button.</summary>
-    public static bool BeforeUpdate()
+    public static bool BeforeMap()
     {
-        if (!Input.GetMouseButtonDown(0) || !Me.button.Value || !Panel.Free()) return true;
+        if (!Input.GetMouseButtonDown(0) || !Me.button.Value || !Panel.Map || !Panel.Free()) return true;
         if (!Place().Contains(new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y))) return true;
         Me.OpenMenu();
         return false;
@@ -292,9 +344,70 @@ public class ManagerPlugin : BaseUnityPlugin
 
     private void OnGUI()
     {
-        if (Event.current.type != EventType.Repaint || !button.Value || !Panel.Visible()) return;
-        // White on the map, and bronze like the gears beside the characters.
-        GUI.color = (Panel.Map ? Color.white : new Color(.6f, .53f, .34f)) * Panel.Light();
+        if (Event.current.type != EventType.Repaint || !button.Value || !Panel.Visible() || !Panel.Map) return;
+        GUI.color = Panel.Light();
         ManagerPanel.Piece(Place());
+    }
+
+    // With the characters: a third button between "New" and "Quit". It is a part of the game's row and moves along with it.
+    private const string ModsName = "bhl mods";
+    private const float Step = 1.35f; // from the middle of one button to the next
+
+    private static Sprite framed;
+    private static float freshX, quitX;
+
+    /// <summary>Stands in front of the game's own look at the mouse.</summary>
+    public static bool BeforeCharacters(Transform ___newSlot, Camera ___IOCamera, int ___currentPage, int ___editingSlot)
+    {
+        Arrange(___newSlot, ___IOCamera);
+        RaycastHit hit;
+        if (!Input.GetMouseButtonDown(0) || ___currentPage != 0 || ___editingSlot != -1 || !Panel.Free()) return true;
+        if (!Physics.Raycast(___IOCamera.ScreenPointToRay(Input.mousePosition), out hit, 2000, 1) || hit.transform.name != ModsName) return true;
+        Me.OpenMenu();
+        return false;
+    }
+
+    // Looks each time, because the setting can change while the row is there.
+    private static void Arrange(Transform row, Camera view)
+    {
+        var mods = row.Find(ModsName);
+        if ((bool)mods == Me.button.Value) return;
+        var fresh = row.Find("new");
+        var quit = row.Find("quitbutton");
+        if (!fresh || !quit) return;
+        if (mods)
+        {
+            Move(fresh, freshX);
+            Move(quit, quitX);
+            DestroyImmediate(mods.gameObject);
+            return;
+        }
+
+        freshX = fresh.position.x;
+        quitX = quit.position.x;
+        var shape = fresh.GetComponent<Renderer>().bounds;
+        // The game looks at this screen from behind, so left is where x is larger.
+        var middle = (shape.center.x + quit.GetComponent<Renderer>().bounds.center.x) / 2;
+        Move(fresh, freshX + middle + Step - shape.center.x);
+        Move(quit, quitX + middle - Step - quit.GetComponent<Renderer>().bounds.center.x);
+
+        if (!framed)
+        {
+            var picture = ManagerPanel.Load("mods.png");
+            framed = Sprite.Create(picture, new Rect(0, 0, picture.width, picture.height), new Vector2(.5f, .5f), picture.width);
+        }
+        // Not a copy of "Quit", and on a layer the game doesn't ask about: a click on it must never quit.
+        mods = new GameObject(ModsName).transform;
+        mods.gameObject.AddComponent<SpriteRenderer>().sprite = framed;
+        mods.gameObject.AddComponent<BoxCollider>().size = new Vector3(1, 1, .1f);
+        mods.rotation = view.transform.rotation;
+        mods.localScale = Vector3.one * shape.size.y * .975f; // the bounds are a little larger than the frame one sees
+        mods.position = new Vector3(middle, shape.center.y, quit.position.z);
+        mods.SetParent(row, true);
+    }
+
+    private static void Move(Transform one, float x)
+    {
+        one.position = new Vector3(x, one.position.y, one.position.z);
     }
 }

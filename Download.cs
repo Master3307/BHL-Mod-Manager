@@ -118,6 +118,14 @@ public static class Download
         return path != null && Regex.IsMatch(path, @"^[\w-]+/[\w-]+\.(png|jpg)$") ? path : null;
     }
 
+    /// <summary>What the list has of a mod, if that is newer than <paramref name="have"/>, otherwise null.</summary>
+    public static Release Newer(Listed entry, Version have)
+    {
+        var number = Regex.Match(entry.version ?? "", @"^\d{1,9}(\.\d{1,9}){1,3}$");
+        if (!number.Success || new Version(number.Value) <= have) return null;
+        return new Release { Version = new Version(number.Value), File = entry.download.Substring(entry.download.LastIndexOf('/') + 1), Link = entry.download, Fingerprint = entry.sha256 };
+    }
+
     /// <summary>Reads the checked list. An entry without a file or its fingerprint is no use, so it is left out.</summary>
     public static Listed[] ParseList(string text)
     {
