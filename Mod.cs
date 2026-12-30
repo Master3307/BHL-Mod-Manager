@@ -13,6 +13,10 @@ using UnityEngine;
 public class Details
 {
     public string name, description, author, homepage, license, updates;
+
+    /// <summary>The version of the game it was tested with, such as "1.5.3", or null.</summary>
+    public string game;
+
     public Other[] needs = new Other[0], worksWith = new Other[0];
 
     public static Details Read(string text)
@@ -22,7 +26,7 @@ public class Details
             .Select(o => new Other { guid = o["guid"], name = o["name"] ?? o["guid"], link = o["link"], about = o["about"] }).ToArray();
         return new Details
         {
-            name = json["name"], description = json["description"], author = json["author"], homepage = json["homepage"], license = json["license"], updates = json["updates"],
+            name = json["name"], description = json["description"], author = json["author"], homepage = json["homepage"], license = json["license"], updates = json["updates"], game = json["game"],
             needs = others("needs"), worksWith = others("worksWith")
         };
     }

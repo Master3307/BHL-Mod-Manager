@@ -198,7 +198,9 @@ public partial class ManagerPanel : Panel
         var about = mod.Details;
         var x = Side + 16;
         var width = Width - x - 34;
-        var problem = string.Join(" ", manager.Problems.Where(p => p.Key == mod.Guid).Select(p => p.Value).ToArray());
+        var tested = manager.Untested(mod);
+        var problem = manager.Failed.ContainsKey(mod.Guid) && !mod.Changed ? mod.Name + " had an error at the start, so some of it may not work. " + (tested == null ? "The log has the details."
+            : "It was tested with game " + tested + ", and you have " + Application.version + ".") : string.Join(" ", manager.Problems.Where(p => p.Key == mod.Guid).Select(p => p.Value).ToArray());
         if (others)
         {
             DrawOthers(mod, x, width);
@@ -259,7 +261,7 @@ public partial class ManagerPanel : Panel
         if (manager.Restart) RestartButton(left, updates == 0);
         if (updates > 0 && Button(right, "Update all (" + updates + ")", true, 23, !busy)) Run(manager.UpdateAll(say => note = say));
         if (!(manager.Restart && updates > 0) && Button(again, manager.Looking ? "Looking..." : updates > 0 ? "Look again" : "Look for updates", false, 23, !busy && !manager.Looking)) Run(LookAgain());
-        Note(note ?? (problem != "" ? problem : manager.Restart ? "Start the game again to see your changes." : "Click a mod to see what it does."), (manager.Restart ? left : again).x - 60);
+        Note(note ?? (problem != "" ? problem : tested != null ? mod.Name + Tested(tested) : manager.Restart ? "Start the game again to see your changes." : "Click a mod to see what it does."), (manager.Restart ? left : again).x - 60);
     }
 
     private System.Collections.IEnumerator LookAgain()
@@ -427,7 +429,8 @@ public partial class ManagerPanel : Panel
             var have = manager.Mods.FirstOrDefault(m => m.Guid == list[i].guid);
             Icon(new Rect(row.x + 5, row.y + 5, 58, 58), have, list[i]);
             Write(new Rect(row.x + 74, row.y + 6, row.width - 82, 32), list[i].name, 25, Color.white, TextAnchor.MiddleLeft);
-            Write(new Rect(row.x + 74, row.y + 37, row.width - 82, 24), have == null ? "by " + list[i].author : "You have it", 19, have == null ? Grey : Green, TextAnchor.MiddleLeft);
+            var untested = have == null && ManagerPlugin.Other(list[i].game) != null;
+            Write(new Rect(row.x + 74, row.y + 37, row.width - 82, 24), untested ? "Not tested with game " + Application.version : have == null ? "by " + list[i].author : "You have it", 19, untested ? Gold : have == null ? Grey : Green, TextAnchor.MiddleLeft);
         });
         if (list.Length == 0) Write(new Rect(30, 64, Width - 60, 450), manager.ListNote ?? "No mods yet.", 27, Grey, TextAnchor.MiddleCenter);
         else if (changes != null)
@@ -463,7 +466,8 @@ public partial class ManagerPanel : Panel
         var link = GUIUtility.systemCopyBuffer;
         var usable = Download.Project(link) != null;
         if (Button(new Rect(Width - 330, 588, 280, 60), "Add from copied link", false, 23, usable && !busy)) Run(FromLink(link));
-        Note(note ?? "Other mods: copy the link of their GitHub page, then click the button. Only add mods from people you trust. The check finds common tricks, but not everything.", Width - 390);
+        var tested = list.Length > 0 ? ManagerPlugin.Other(list[chosen].game) : null;
+        Note(note ?? (tested != null ? list[chosen].name + Tested(tested) : null) ?? "Other mods: copy the link of their GitHub page, then click the button. Only add mods from people you trust. The check finds common tricks, but not everything.", Width - 390);
     }
 
     private System.Collections.IEnumerator FromLink(string link)
@@ -558,13 +562,20 @@ public partial class ManagerPanel : Panel
         Write(place, title.Substring(0, Mathf.Min(1, title.Length)).ToUpperInvariant(), place.height * .62f, new Color(1, .95f, .82f), TextAnchor.MiddleCenter);
     }
 
+    private static string Tested(string game)
+    {
+        return " was tested with game " + game + ", and you have " + Application.version + ". It may still work.";
+    }
+
     private static KeyValuePair<string, Color> State(Mod mod, ManagerPlugin manager)
     {
         if (mod.Changed) return new KeyValuePair<string, Color>("Changes after a restart", Gold);
         if (mod.IsOn && manager.Lacks(mod)) return new KeyValuePair<string, Color>("Needs another mod", Red);
         if (mod.IsOn && manager.Problems.Any(p => p.Key == mod.Guid)) return new KeyValuePair<string, Color>("Clashes with something", Red);
+        if (mod.IsOn && manager.Failed.ContainsKey(mod.Guid)) return new KeyValuePair<string, Color>(manager.Untested(mod) != null ? "Fails in game " + Application.version : "Had an error at the start", Red);
         if (mod.Update != null) return new KeyValuePair<string, Color>("Update available", Gold);
         if (!mod.IsOn) return new KeyValuePair<string, Color>("Off", Grey);
+        if (mod.Running && manager.Untested(mod) != null) return new KeyValuePair<string, Color>("Not tested with game " + Application.version, Gold);
         return mod.Running ? new KeyValuePair<string, Color>("On", Green) : new KeyValuePair<string, Color>("Did not start", Red);
     }
 

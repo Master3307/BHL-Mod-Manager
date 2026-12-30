@@ -21,7 +21,7 @@ public class Loaded
 }
 
 /// <summary>Shows, updates, switches and removes mods inside the game.</summary>
-[BepInPlugin("de.mrkoby07.bhl.modmanager", "BHL Mod Manager", "1.4.1")]
+[BepInPlugin("de.mrkoby07.bhl.modmanager", "BHL Mod Manager", "1.5.0")]
 public class ManagerPlugin : BaseUnityPlugin
 {
     // The list of mods is a project of its own, so new mods show up without a new version of the manager.
@@ -44,6 +44,9 @@ public class ManagerPlugin : BaseUnityPlugin
 
     /// <summary>What the library found out about mods that get in each other's way, as GUID and text.</summary>
     public List<KeyValuePair<string, string>> Problems = new List<KeyValuePair<string, string>>();
+
+    /// <summary>Mods that broke off while they started, by GUID, with the first line of the error.</summary>
+    public readonly Dictionary<string, string> Failed = new Dictionary<string, string>();
 
     public ConfigEntry<bool> Look;
 
@@ -69,6 +72,7 @@ public class ManagerPlugin : BaseUnityPlugin
     // Not in Awake: only now is every mod there, also the library.
     private void Start()
     {
+        StartCoroutine(FindFailed());
         shared = ShareButtons();
         if (shared) return;
         var harmony = new Harmony(Info.Metadata.GUID);
@@ -142,6 +146,38 @@ public class ManagerPlugin : BaseUnityPlugin
         var type = library.Instance.GetType().Assembly.GetType("BattleheartMods.Library");
         var ask = type == null ? null : type.GetMethod("Problems", Type.EmptyTypes);
         if (ask != null) Problems = ask.Invoke(null, null) as List<KeyValuePair<string, string>> ?? Problems;
+    }
+
+    // One frame later, when the others have started too.
+    private IEnumerator FindFailed()
+    {
+        yield return null;
+        var text = Log.Beginning();
+        var known = Log.Text(true);
+        foreach (var info in Chainloader.PluginInfos.Values.Where(p => p.Instance))
+        {
+            var type = info.Instance.GetType().FullName;
+            // Beginners often keep the same name for the class. Then nobody can tell whose error it is.
+            if (Chainloader.PluginInfos.Values.Count(p => p.Instance && p.Instance.GetType().FullName == type) > 1) continue;
+            var error = LogBook.Failure(text, type);
+            if (error == null) continue;
+            Failed[info.Metadata.GUID] = error;
+            if (LogBook.Failure(known, type) == null) Logger.LogError(info.Metadata.Name + " had an error when it started: " + error);
+        }
+    }
+
+    /// <summary>The version of the game a mod was tested with, if that isn't the one that runs. Null if it is, or if nobody says.</summary>
+    public string Untested(Mod mod)
+    {
+        // The list can be ahead: after an update of the game, a mod is often tested again without a new version of it.
+        var listed = Checked.FirstOrDefault(c => c.guid == mod.Guid && c.version == mod.Version.ToString());
+        return Other(listed != null && listed.game != null ? listed.game : mod.Details.game);
+    }
+
+    /// <summary>The same version of the game back if it isn't the one that runs, otherwise null.</summary>
+    public static string Other(string game)
+    {
+        return string.IsNullOrEmpty(game) || game == Application.version ? null : game;
     }
 
     public Mod Find(string guid)

@@ -19,6 +19,7 @@ Click the puzzle piece on the map or in the list of characters, or press <kbd>F1
 - **Choose keys:** all keys of all mods on one page, with a warning when two are the same
 - **Read the log:** what your mods did and what went wrong, or open a console window beside the game
 - **Turn off or remove** mods, without anything staying behind
+- **After a game update,** see which mods weren't tested with your version of the game, and which ones fail
 - **Notice clashes:** mods that get in each other's way are marked in red, with the reason
 
 | Keys | Log |

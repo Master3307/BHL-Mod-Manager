@@ -75,6 +75,46 @@ public class LogBook : ILogListener
         return all;
     }
 
+    /// <summary>
+    /// The first line of the error that ended a mod's start, or null. The places below an error name the class of the mod,
+    /// either as "at Mod.Awake ()" or without the "at".
+    /// </summary>
+    public static string Failure(string text, string type)
+    {
+        var rows = text.Replace("\r", "").Split('\n');
+        var place = new Regex(@"^\s*(at )?" + Regex.Escape(type) + @"(\.(Awake|OnEnable|Start) ?\(|\+<Start>)");
+        for (var i = 0; i < rows.Length; i++)
+        {
+            if (!place.IsMatch(rows[i])) continue;
+            while (--i >= 0 && rows[i].Trim() != "")
+            {
+                var error = Regex.Match(rows[i], @"^(\[.*?\] )?([\w.]*Exception\b.*)$");
+                if (error.Success) return error.Groups[2].Value;
+            }
+            return "";
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// What the game and the mods reported so far. BepInEx keeps errors of the game to itself until the manager runs, and
+    /// errors in the start of a mod count as such. The game's own file has them.
+    /// </summary>
+    public string Beginning()
+    {
+        var text = "";
+        try
+        {
+            using (var file = new StreamReader(new FileStream(Path.Combine(UnityEngine.Application.persistentDataPath, "output_log.txt"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)))
+                text = file.ReadToEnd();
+        }
+        catch (IOException)
+        {
+            // Then only what came after the manager's own start is known.
+        }
+        return text + "\n\n" + Text(true);
+    }
+
     public void LogEvent(object sender, LogEventArgs e)
     {
         var line = new Line { Time = DateTime.Now.ToString("HH:mm:ss"), Level = e.Level, Source = e.Source.SourceName, Text = (e.Data ?? "").ToString().Trim() };

@@ -18,6 +18,9 @@ public class Listed
 {
     public string guid, name, author, description, version, link, download, sha256;
 
+    /// <summary>The version of the game this version of the mod was tested with, or null.</summary>
+    public string game;
+
     /// <summary>Pictures beside the list, such as "icons/BHL-Library.png", or null.</summary>
     public string icon, picture;
 
@@ -133,7 +136,7 @@ public static class Download
         {
             return Json.Read(text).List("mods").Select(m => new Listed
             {
-                guid = m["guid"], name = m["name"], author = m["author"], description = m["description"], version = m["version"], link = m["link"], download = m["download"], sha256 = m["sha256"],
+                guid = m["guid"], name = m["name"], author = m["author"], description = m["description"], version = m["version"], link = m["link"], download = m["download"], sha256 = m["sha256"], game = m["game"],
                 icon = Beside(m["icon"]), picture = Beside(m["picture"]), needs = m.List("needs").Select(n => n["name"]).Where(n => n != null).ToArray()
             }).Where(m => m.guid != null && m.name != null && m.download != null && m.sha256 != null).ToArray();
         }
