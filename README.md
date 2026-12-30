@@ -47,6 +47,12 @@ Change them in the manager itself, or in the file of this mod in `BepInEx/config
 
 To remove the mod, use the mod manager or delete the file. Your saves keep working.
 
+<h2>🧩・More</h2>
+
+- **[All mods](https://github.com/Master3307/BHL-Mod-List)**: every mod for the game, with pictures of what they do
+- **[Library](https://github.com/Master3307/BHL-Library)**: the shared engine behind the mods
+- **[Modding guide](https://github.com/Master3307/BHL-Modding-Guide)**: make your own mod, with templates
+
 <h2>🔨・Build</h2>
 
 With the [.NET SDK](https://dotnet.microsoft.com/download) installed:
