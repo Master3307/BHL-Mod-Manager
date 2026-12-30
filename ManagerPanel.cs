@@ -189,7 +189,7 @@ public partial class ManagerPanel : Panel
             return;
         }
         Heading(x, width, mod.Icon, mod.Name, "Version " + mod.Version + (string.IsNullOrEmpty(about.author) ? "" : " by " + about.author),
-            string.IsNullOrEmpty(about.license) ? "" : "License: " + about.license);
+            string.IsNullOrEmpty(about.license) ? "" : "License: " + about.license, mod.Guid);
         Write(new Rect(x, 200, width, 92), string.IsNullOrEmpty(about.description) ? "This mod doesn't say anything about itself." : about.description, 23, Color.white, TextAnchor.UpperLeft, true);
         Write(new Rect(x, 294, width, 46), Abilities(mod.Findings), 19, mod.Findings.Any(f => f.Danger) ? Red : Grey, TextAnchor.UpperLeft, true);
         var lacks = manager.Lacks(mod);
@@ -344,7 +344,7 @@ public partial class ManagerPanel : Panel
             var have = manager.Mods.FirstOrDefault(m => m.Guid == entry.guid);
             var x = Side + 16;
             var width = Width - x - 34;
-            Heading(x, width, null, entry.name, "Version " + entry.version + " by " + entry.author, entry.needs.Length == 0 ? "Checked" : "Checked. Needs " + string.Join(", ", entry.needs));
+            Heading(x, width, null, entry.name, "Version " + entry.version + " by " + entry.author, entry.needs.Length == 0 ? "Checked" : "Checked. Needs " + string.Join(", ", entry.needs), entry.guid);
             Icon(new Rect(x, 66, 124, 124), have, entry);
             // The picture keeps its place while it loads, so the text never moves.
             var wide = entry.picture == null ? 0 : Mathf.Min(width * .46f, 400);
@@ -408,12 +408,14 @@ public partial class ManagerPanel : Panel
         }
     }
 
-    private void Heading(float x, float width, Texture2D icon, string name, string second, string third)
+    private void Heading(float x, float width, Texture2D icon, string name, string second, string third, string guid)
     {
         Picture(new Rect(x, 66, 124, 124), icon, name);
         Write(new Rect(x + 140, 68, width - 140, 46), name, 36, Color.white, TextAnchor.MiddleLeft);
         Write(new Rect(x + 140, 116, width - 140, 30), second, 22, Gold, TextAnchor.MiddleLeft);
-        Write(new Rect(x + 140, 148, width - 140, 30), third, 20, Grey, TextAnchor.MiddleLeft);
+        Write(new Rect(x + 140, 145, width - 140, 26), third, 20, Grey, TextAnchor.MiddleLeft);
+        // Whoever makes mods needs it, to name this one as a dependency.
+        Write(new Rect(x + 140, 169, width - 140, 22), guid, 16, Grey, TextAnchor.MiddleLeft);
     }
 
     // The icon of a mod on the list: from the mod itself if it is there, otherwise from beside the list.
