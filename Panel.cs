@@ -116,6 +116,8 @@ public abstract class Panel : MonoBehaviour
     /// <summary>Opens a window, or closes it if it is the one that is open.</summary>
     public static void Toggle<T>() where T : Panel
     {
+        // In a click on one of our buttons, which has made its sound already.
+        if (Event.current == null || Event.current.type != EventType.Used) Sound();
         var wasMine = current is T;
         var open = GameObject.Find(Name);
         if (open) open.SendMessage(nameof(Close));
@@ -125,7 +127,6 @@ public abstract class Panel : MonoBehaviour
         current.previousTime = Time.timeScale;
         current.changed = Time.unscaledTime;
         Time.timeScale = .0001f; // what the game's own pause does
-        Sound();
     }
 
     public void Close()
@@ -150,7 +151,9 @@ public abstract class Panel : MonoBehaviour
 
     protected virtual void Update()
     {
-        if (!closing && Input.GetKeyDown(KeyCode.Escape)) Close();
+        if (closing || !Input.GetKeyDown(KeyCode.Escape)) return;
+        Sound();
+        Close();
     }
 
     /// <summary>Finds the game's pictures and font. Needed before drawing anything outside of a window.</summary>
@@ -200,11 +203,17 @@ public abstract class Panel : MonoBehaviour
         return place.Contains(Event.current.mousePosition);
     }
 
-    /// <summary>Whether a place was just pressed. Counts on the way down, so fast clicking misses nothing.</summary>
+    /// <summary>Whether a place was just pressed, with the game's click. Counts on the way down, so fast clicking misses nothing.</summary>
     protected static bool Pressed(Rect place)
+    {
+        return Pressed(place, "menu");
+    }
+
+    private static bool Pressed(Rect place, string sound)
     {
         if (Event.current.type != EventType.MouseDown || Event.current.button != 0 || !Over(place)) return false;
         Event.current.Use();
+        Sound(sound);
         return true;
     }
 
@@ -214,9 +223,7 @@ public abstract class Panel : MonoBehaviour
         Frame(place, wood, on ? 416 : 204, on ? 166 : 200, 206, on ? 108 : 107, 14);
         if (enabled && Over(place)) Glow(place);
         Write(Inset(place, 6), text, size, enabled ? Color.white : Grey, TextAnchor.MiddleCenter);
-        if (!enabled || !Pressed(place)) return false;
-        Sound();
-        return true;
+        return Pressed(place, enabled ? "menu" : "error") && enabled;
     }
 
     /// <summary>One of the coloured tabs from the top of the game's inventory. The words painted on them are covered.</summary>
@@ -228,9 +235,7 @@ public abstract class Panel : MonoBehaviour
         Art(new Rect(place.x + 10, place.y, place.width - 20, place.height), wood, x + 10, y, 18, 79);
         Art(new Rect(place.xMax - 10, place.y, 10, place.height), wood, x + 228, y, 10, 79);
         Write(place, text, 22, open ? Color.white : Grey, TextAnchor.MiddleCenter);
-        if (!Pressed(place)) return false;
-        Sound();
-        return true;
+        return Pressed(place);
     }
 
     /// <summary>An item slot. A picture that isn't loaded yet leaves it empty.</summary>
@@ -266,7 +271,8 @@ public abstract class Panel : MonoBehaviour
         var last = Mathf.Max(0, count - fit);
         if (Event.current.type == EventType.ScrollWheel && Over(place))
         {
-            scroll += Event.current.delta.y > 0 ? 1 : -1;
+            // The caller may ask for more than there is to get to the end. From there, the first step has to count too.
+            scroll = Mathf.Clamp(scroll, 0, last) + (Event.current.delta.y > 0 ? 1 : -1);
             Event.current.Use();
         }
         if (last > 0)
@@ -402,12 +408,29 @@ public abstract class Panel : MonoBehaviour
         return new Rect(place.x + by, place.y + by, place.width - 2 * by, place.height - 2 * by);
     }
 
-    /// <summary>The click of the game's own menus. The map has no such sound list, so it stays quiet there.</summary>
+    /// <summary>The click of the game's own menus.</summary>
     protected static void Sound()
     {
-        var ground = Game("MotherBrain_Ground");
-        if (!ground) return;
-        var clips = Traverse.Create(ground).Field("globalAudioClips").GetValue<AudioClip[]>();
-        AccessTools.Method(ground.GetType(), "PlaySound", new[] { typeof(AudioClip), typeof(float), typeof(float) }).Invoke(ground, new object[] { clips[23], .8f, 1f });
+        Sound("menu");
+    }
+
+    /// <summary>
+    /// A sound of the game's own menus: "menu" for a click, "equip" for putting something on, "sell" for buying and
+    /// selling, "error" for what isn't possible. Windows make the clicks by themselves.
+    /// </summary>
+    protected static void Sound(string name)
+    {
+        // The list of characters only has its click.
+        var list = Game("MotherBrain_FileIO");
+        if (list)
+        {
+            Traverse.Create(list).Field("selectSound").GetValue<AudioSource>().Play();
+            return;
+        }
+        // The game's inventory has the sounds, and is there on the map and in every level.
+        var inventory = Game("MotherBrain_Map");
+        if (!inventory) return;
+        var clip = Traverse.Create(inventory).Field(name + "Sound").GetValue<AudioClip>();
+        if (clip) Traverse.Create(inventory).Method("PlaySound", clip, 1f, 1f).GetValue();
     }
 }

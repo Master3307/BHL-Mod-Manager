@@ -13,7 +13,7 @@ Click the puzzle piece on the map or in the list of characters, or press <kbd>F1
 - **See** what each mod does, who made it and what it is able to do on your computer
 - **Browse** all mods from the [mod list](https://github.com/Master3307/BHL-Mod-List), with pictures, and install them with one click
 - **Change settings** while you play
-- **Install and update** mods from their GitHub pages, along with the mods they need. "Update all" does it in one click.
+- **Install and update** mods from their GitHub pages, along with the mods they need. "Update all" does it in one click, and "Look for updates" asks again whenever you like.
 - **Choose keys:** all keys of all mods on one page, with a warning when two are the same
 - **Read the log:** what your mods did and what went wrong, or open a console window beside the game
 - **Turn off or remove** mods, without anything staying behind

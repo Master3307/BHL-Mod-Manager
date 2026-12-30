@@ -21,7 +21,7 @@ public class Loaded
 }
 
 /// <summary>Shows, updates, switches and removes mods inside the game.</summary>
-[BepInPlugin("de.mrkoby07.bhl.modmanager", "BHL Mod Manager", "1.0.0")]
+[BepInPlugin("de.mrkoby07.bhl.modmanager", "BHL Mod Manager", "1.1.0")]
 public class ManagerPlugin : BaseUnityPlugin
 {
     // The list of mods is a project of its own, so new mods show up without a new version of the manager.
@@ -39,6 +39,9 @@ public class ManagerPlugin : BaseUnityPlugin
     /// <summary>A mod was switched, updated, added or removed, which counts from the next start.</summary>
     public bool Restart;
 
+    /// <summary>Whether it is asking for new versions right now.</summary>
+    public bool Looking;
+
     /// <summary>What the library found out about mods that get in each other's way, as GUID and text.</summary>
     public List<KeyValuePair<string, string>> Problems = new List<KeyValuePair<string, string>>();
 
@@ -47,7 +50,7 @@ public class ManagerPlugin : BaseUnityPlugin
     private readonly Dictionary<string, Loaded> pictures = new Dictionary<string, Loaded>();
     private ConfigEntry<KeyCode> key;
     private ConfigEntry<bool> button;
-    private bool asked;
+    private bool asked, shared;
 
     private void Awake()
     {
@@ -60,8 +63,32 @@ public class ManagerPlugin : BaseUnityPlugin
         Mod.CleanUp(Paths.PluginPath);
         var harmony = new Harmony(Info.Metadata.GUID);
         Panel.Install(harmony);
+    }
+
+    // Not in Awake: only now is every mod there, also the library.
+    private void Start()
+    {
+        shared = ShareButtons();
+        if (shared) return;
+        var harmony = new Harmony(Info.Metadata.GUID);
         harmony.Patch(AccessTools.Method("MotherBrain_Map:Update"), prefix: new HarmonyMethod(typeof(ManagerPlugin), nameof(BeforeMap)));
         harmony.Patch(AccessTools.Method("MotherBrain_FileIO:Update"), prefix: new HarmonyMethod(typeof(ManagerPlugin), nameof(BeforeCharacters)));
+    }
+
+    /// <summary>
+    /// Lets the library place the puzzle piece among the buttons of other mods. False without the library, or with one from
+    /// before 1.1. Then the manager does it alone, because it is there to get the library in the first place.
+    /// </summary>
+    private bool ShareButtons()
+    {
+        var library = AccessTools.TypeByName("BattleheartMods.Library");
+        if (library == null) return false;
+        var kinds = new[] { typeof(string), typeof(string), typeof(Texture2D), typeof(Action), typeof(Func<bool>) };
+        var calls = new[] { "AddMapButton", "AddListButton" }.Select(c => library.GetMethod(c, kinds)).ToArray();
+        if (calls.Any(c => c == null)) return false;
+        var picture = ManagerPanel.Load("button.png");
+        foreach (var call in calls) call.Invoke(null, new object[] { Info.Metadata.GUID, "mods", picture, (Action)OpenMenu, (Func<bool>)(() => button.Value) });
+        return true;
     }
 
     private void Update()
@@ -233,7 +260,7 @@ public class ManagerPlugin : BaseUnityPlugin
     /// <summary>Loads the checked list and looks for new versions: on the list, or else at the mod's own link.</summary>
     public IEnumerator Ask()
     {
-        asked = true;
+        asked = Looking = true;
         ListNote = "Loading...";
         yield return Download.Get(ListFolder + "mods.json", Download.MaxText, (data, wrong) =>
         {
@@ -253,6 +280,7 @@ public class ManagerPlugin : BaseUnityPlugin
                 if (release != null && release.Version > mod.Version) mod.Update = release;
             });
         }
+        Looking = false;
     }
 
     /// <summary>A picture beside the list. The first call starts loading it, later ones give the same object.</summary>
@@ -344,7 +372,7 @@ public class ManagerPlugin : BaseUnityPlugin
 
     private void OnGUI()
     {
-        if (Event.current.type != EventType.Repaint || !button.Value || !Panel.Visible() || !Panel.Map) return;
+        if (shared || Event.current.type != EventType.Repaint || !button.Value || !Panel.Visible() || !Panel.Map) return;
         GUI.color = Panel.Light();
         ManagerPanel.Piece(Place());
     }

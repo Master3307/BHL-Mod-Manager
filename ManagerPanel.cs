@@ -32,6 +32,7 @@ public partial class ManagerPanel : Panel
     private string typed;
     private readonly List<Behaviour> paused = new List<Behaviour>();
     private int resumeFrame = -1;
+    private bool escaped;
 
     private void Start()
     {
@@ -62,16 +63,27 @@ public partial class ManagerPanel : Panel
     protected override void Update()
     {
         if (resumeFrame >= 0 && Time.frameCount > resumeFrame) Resume();
+        // The field may have taken Escape already in this frame. Then it isn't there anymore, but the key still is.
+        if (escaped)
+        {
+            escaped = Input.GetKey(KeyCode.Escape);
+            return;
+        }
         // Escape first leaves a field, then the settings, then the window.
         if (Input.GetKeyDown(KeyCode.Escape) && settings != null)
         {
-            if (waiting == null && typing == null) CloseSettings();
-            else if (typing != null) typing = null;
+            if (typing != null) typing = null;
+            else if (waiting == null)
+            {
+                Sound();
+                CloseSettings();
+            }
             return;
         }
         if (Input.GetKeyDown(KeyCode.Escape) && waiting != null) return;
         if (Input.GetKeyDown(KeyCode.Escape) && others)
         {
+            Sound();
             others = false;
             return;
         }
@@ -147,7 +159,6 @@ public partial class ManagerPanel : Panel
             Fill(place, i == chosen ? new Color(.42f, .26f, .11f) : Over(place) ? new Color(.2f, .17f, .13f) : new Color(.12f, .11f, .1f));
             draw(i, place);
             if (!Pressed(place)) return;
-            Sound();
             chosen = i;
             sure = others = false;
             note = null;
@@ -220,8 +231,19 @@ public partial class ManagerPanel : Panel
             Run(Install(mod.Update.Link, ManagerPlugin.FileName(mod), mod.Update.Fingerprint, mod));
         RemoveButton(new Rect(x + 2 * (third + 10), 456, third, 54), mod);
         var updates = mods.Count(m => m.Update != null);
-        if (Button(new Rect(Width - 330, 588, 280, 60), updates > 0 ? "Update all (" + updates + ")" : "No updates", updates > 0, 23, updates > 0 && !busy)) Run(manager.UpdateAll(say => note = say));
-        Note(note ?? (problem != "" ? problem : manager.Restart ? "Start the game again to see your changes." : "Click a mod to see what it does."), Width - 390);
+        var right = new Rect(Width - 330, 588, 280, 60);
+        var again = updates > 0 ? new Rect(Width - 530, 588, 190, 60) : right;
+        if (updates > 0 && Button(right, "Update all (" + updates + ")", true, 23, !busy)) Run(manager.UpdateAll(say => note = say));
+        if (Button(again, manager.Looking ? "Looking..." : updates > 0 ? "Look again" : "Look for updates", false, 23, !busy && !manager.Looking)) Run(LookAgain());
+        Note(note ?? (problem != "" ? problem : manager.Restart ? "Start the game again to see your changes." : "Click a mod to see what it does."), again.x - 60);
+    }
+
+    private System.Collections.IEnumerator LookAgain()
+    {
+        note = "Looking for new versions...";
+        yield return manager.Ask();
+        var found = manager.Mods.Count(m => m.Update != null);
+        note = manager.ListNote ?? (found == 0 ? "All your mods are up to date." : found == 1 ? "There is one update." : "There are " + found + " updates.");
     }
 
     // Asks once more before it does anything.
@@ -275,7 +297,6 @@ public partial class ManagerPanel : Panel
         Note(note ?? "Click a mod to go there.", Width - 80);
         if (go == null) return;
 
-        Sound();
         var here = manager.Mods.FindIndex(m => m.Guid == go.guid);
         var listed = Array.FindIndex(manager.Checked, c => c.guid == go.guid);
         if (here < 0 && listed < 0)
@@ -604,6 +625,7 @@ public partial class ManagerPanel : Panel
         {
             var key = now.keyCode == KeyCode.Backspace ? KeyCode.None : now.keyCode;
             if (key != KeyCode.Escape) waiting.BoxedValue = waiting.SettingType == typeof(KeyCode) ? key : (object)new KeyboardShortcut(key);
+            escaped = key == KeyCode.Escape;
             waiting = null;
             manager.FindProblems();
             resumeFrame = Time.frameCount;
