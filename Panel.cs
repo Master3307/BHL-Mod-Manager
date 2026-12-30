@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// A window in the style of the game's inventory, drawn with the game's own pictures and font.
@@ -73,22 +74,44 @@ public abstract class Panel : MonoBehaviour
     /// <summary>Whether the bare map or the list of characters is on the screen, without a menu or a window over it.</summary>
     public static bool Free()
     {
-        // Asked in every frame, but looking through all objects is slow.
-        if (Time.unscaledTime >= nextLook)
+        return Visible() && !current;
+    }
+
+    /// <summary>Whether the map or the list of characters is on the screen, also behind an open window.</summary>
+    public static bool Visible()
+    {
+        // Asked in every frame, but looking through all objects is slow. A new scene counts at once, so nothing pops up late.
+        var now = SceneManager.GetActiveScene();
+        if (Time.unscaledTime >= nextLook || now != scene)
         {
+            scene = now;
             nextLook = Time.unscaledTime + .3f;
             map = Game("MotherBrain_Map");
             files = Game("MotherBrain_FileIO");
             Map = map;
         }
-        if (current || !map && !files) return false;
+        if (!map && !files) return false;
         if (!map) return true;
         var brain = Traverse.Create(map);
         return !Game("MotherBrain_Ground") && !new[] { "equipMenuCamera", "optionsCamera" }.Any(c => brain.Field(c).GetValue<Camera>() && brain.Field(c).GetValue<Camera>().enabled);
     }
 
+    /// <summary>
+    /// How bright the screen is: 1, or less while the game fades to or from black. What a mod draws is in front of the
+    /// game's black, so it has to get darker by itself: multiply GUI.color with this.
+    /// </summary>
+    /// <param name="brain">The game's MotherBrain_... of the screen. Without it, the one of the map or the list of characters.</param>
+    public static Color Light(UnityEngine.Object brain = null)
+    {
+        if (!brain) brain = map ? map : files;
+        var fader = brain ? Traverse.Create(brain).Field("fader").GetValue<Renderer>() : null;
+        var light = fader && fader.enabled ? 1 - Mathf.Clamp01(fader.material.color.a) : 1;
+        return new Color(light, light, light);
+    }
+
     private static UnityEngine.Object map, files;
     private static float nextLook;
+    private static Scene scene;
 
     /// <summary>Opens a window, or closes it if it is the one that is open.</summary>
     public static void Toggle<T>() where T : Panel
@@ -282,7 +305,7 @@ public abstract class Panel : MonoBehaviour
 
         int across = (int)anchor % 3, down = (int)anchor / 3;
         var y = place.y + (place.height - line * Mathf.Min(fit, lines.Count)) * down / 2;
-        colour.a *= GUI.color.a;
+        colour *= GUI.color;
         var screen = GUI.matrix;
         font.material.SetPass(0);
         GL.PushMatrix();
@@ -369,7 +392,7 @@ public abstract class Panel : MonoBehaviour
     protected static void Fill(Rect place, Color colour)
     {
         var before = GUI.color;
-        GUI.color = new Color(colour.r, colour.g, colour.b, colour.a * before.a);
+        GUI.color = colour * before;
         GUI.DrawTexture(place, Texture2D.whiteTexture);
         GUI.color = before;
     }

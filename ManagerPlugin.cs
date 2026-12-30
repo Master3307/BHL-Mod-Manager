@@ -21,7 +21,7 @@ public class Loaded
 }
 
 /// <summary>Shows, updates, switches and removes mods inside the game.</summary>
-[BepInPlugin("de.mrkoby07.bhl.modmanager", "BHL Mod Manager", "0.2.0")]
+[BepInPlugin("de.mrkoby07.bhl.modmanager", "BHL Mod Manager", "0.2.1")]
 public class ManagerPlugin : BaseUnityPlugin
 {
     // The list of mods is a project of its own, so new mods show up without a new version of the manager.
@@ -273,22 +273,18 @@ public class ManagerPlugin : BaseUnityPlugin
         });
     }
 
-    // Beside the game's own two buttons in the bottom left corner, and as big as they are.
+    // In line with the game's own icons and as big as they are: the two in the bottom left corner of the map, the gears
+    // beside the characters. The picture has a margin, so its place is larger. In parts of a screen 540 high.
     private static Rect Place()
     {
         var one = Screen.height / 540f;
-        return new Rect((Panel.Map ? 148 : 26) * one, 480 * one, 46 * one, 46 * one);
-    }
-
-    private bool Shown()
-    {
-        return button.Value && Panel.Free();
+        return Panel.Map ? new Rect(151 * one, 476 * one, 56 * one, 56 * one) : new Rect(12 * one, 455 * one, 72 * one, 72 * one);
     }
 
     /// <summary>Stands in front of the game, so that the click doesn't also reach what is behind the button.</summary>
     public static bool BeforeUpdate()
     {
-        if (!Input.GetMouseButtonDown(0) || !Me.Shown()) return true;
+        if (!Input.GetMouseButtonDown(0) || !Me.button.Value || !Panel.Free()) return true;
         if (!Place().Contains(new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y))) return true;
         Me.OpenMenu();
         return false;
@@ -296,9 +292,9 @@ public class ManagerPlugin : BaseUnityPlugin
 
     private void OnGUI()
     {
-        if (Event.current.type != EventType.Repaint || !Shown()) return;
+        if (Event.current.type != EventType.Repaint || !button.Value || !Panel.Visible()) return;
         // White on the map, and bronze like the gears beside the characters.
-        GUI.color = Panel.Map ? Color.white : new Color(.6f, .53f, .34f);
+        GUI.color = (Panel.Map ? Color.white : new Color(.6f, .53f, .34f)) * Panel.Light();
         ManagerPanel.Piece(Place());
     }
 }
