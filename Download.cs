@@ -17,12 +17,18 @@ public class Release
 public class Listed
 {
     public string guid, name, author, description, version, link, download, sha256;
+
+    /// <summary>Pictures beside the list, such as "icons/BHL-Library.png", or null.</summary>
+    public string icon, picture;
+
+    /// <summary>Names of the mods it doesn't start without.</summary>
+    public string[] needs;
 }
 
 /// <summary>Talks to GitHub, and to nobody else. Sends nothing but the address of the file.</summary>
 public static class Download
 {
-    public const int MaxMod = 20 * 1024 * 1024, MaxText = 2 * 1024 * 1024;
+    public const int MaxMod = 20 * 1024 * 1024, MaxText = 2 * 1024 * 1024, MaxPicture = 512 * 1024;
 
     private static readonly string[] Hosts = { "github.com", "api.github.com", "raw.githubusercontent.com" };
 
@@ -106,6 +112,12 @@ public static class Download
         return new Release { Version = new Version(number.Value), File = ours["name"], Link = ours["browser_download_url"], Fingerprint = digest.StartsWith("sha256:") ? digest.Substring(7) : null };
     }
 
+    // Only pictures out of the list's own folders.
+    private static string Beside(string path)
+    {
+        return path != null && Regex.IsMatch(path, @"^[\w-]+/[\w-]+\.(png|jpg)$") ? path : null;
+    }
+
     /// <summary>Reads the checked list. An entry without a file or its fingerprint is no use, so it is left out.</summary>
     public static Listed[] ParseList(string text)
     {
@@ -113,7 +125,8 @@ public static class Download
         {
             return Json.Read(text).List("mods").Select(m => new Listed
             {
-                guid = m["guid"], name = m["name"], author = m["author"], description = m["description"], version = m["version"], link = m["link"], download = m["download"], sha256 = m["sha256"]
+                guid = m["guid"], name = m["name"], author = m["author"], description = m["description"], version = m["version"], link = m["link"], download = m["download"], sha256 = m["sha256"],
+                icon = Beside(m["icon"]), picture = Beside(m["picture"]), needs = m.List("needs").Select(n => n["name"]).Where(n => n != null).ToArray()
             }).Where(m => m.guid != null && m.name != null && m.download != null && m.sha256 != null).ToArray();
         }
         catch (FormatException)

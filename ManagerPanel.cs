@@ -277,7 +277,7 @@ public class ManagerPanel : Panel
         Lines(list.Length, (i, row) =>
         {
             var have = manager.Mods.FirstOrDefault(m => m.Guid == list[i].guid);
-            Picture(new Rect(row.x + 5, row.y + 5, 58, 58), have == null ? null : have.Icon, list[i].name);
+            Icon(new Rect(row.x + 5, row.y + 5, 58, 58), have, list[i]);
             Write(new Rect(row.x + 74, row.y + 6, row.width - 82, 32), list[i].name, 25, Color.white, TextAnchor.MiddleLeft);
             Write(new Rect(row.x + 74, row.y + 37, row.width - 82, 24), have == null ? "by " + list[i].author : "You have it", 19, have == null ? Grey : Green, TextAnchor.MiddleLeft);
         });
@@ -288,8 +288,17 @@ public class ManagerPanel : Panel
             var have = manager.Mods.FirstOrDefault(m => m.Guid == entry.guid);
             var x = Side + 16;
             var width = Width - x - 34;
-            Heading(x, width, have == null ? null : have.Icon, entry.name, "Version " + entry.version + " by " + entry.author, "Checked");
-            Write(new Rect(x, 204, width, 180), entry.description, 23, Color.white, TextAnchor.UpperLeft, true);
+            Heading(x, width, null, entry.name, "Version " + entry.version + " by " + entry.author, entry.needs.Length == 0 ? "Checked" : "Checked. Needs " + string.Join(", ", entry.needs));
+            Icon(new Rect(x, 66, 124, 124), have, entry);
+            // The picture keeps its place while it loads, so the text never moves.
+            var wide = entry.picture == null ? 0 : Mathf.Min(width * .46f, 400);
+            Write(new Rect(x, 204, width - wide - (wide > 0 ? 16 : 0), 240), entry.description, 23, Color.white, TextAnchor.UpperLeft, true);
+            if (wide > 0)
+            {
+                var place = new Rect(x + width - wide, 208, wide, wide * 9 / 16);
+                Fill(place, new Color(.12f, .11f, .1f));
+                FadeIn(place, manager.Picture(entry.picture));
+            }
             var half = (width - 10) / 2;
             if (Button(new Rect(x, 456, half, 54), have == null ? "Install" : "You have it", false, 23, have == null && !busy))
                 Run(Install(entry.download, entry.download.Substring(entry.download.LastIndexOf('/') + 1), entry.sha256, null));
@@ -348,6 +357,28 @@ public class ManagerPanel : Panel
         Write(new Rect(x + 140, 68, width - 140, 46), name, 36, Color.white, TextAnchor.MiddleLeft);
         Write(new Rect(x + 140, 116, width - 140, 30), second, 22, Gold, TextAnchor.MiddleLeft);
         Write(new Rect(x + 140, 148, width - 140, 30), third, 20, Grey, TextAnchor.MiddleLeft);
+    }
+
+    // The icon of a mod on the list: from the mod itself if it is there, otherwise from beside the list.
+    private void Icon(Rect place, Mod have, Listed entry)
+    {
+        var loaded = entry.icon == null || have != null && have.Icon ? null : manager.Picture(entry.icon);
+        if (loaded == null || loaded.Since >= 0 && !loaded.Texture)
+        {
+            Picture(place, have == null ? null : have.Icon, entry.name);
+            return;
+        }
+        Fill(place, new Color(.12f, .11f, .1f));
+        FadeIn(place, loaded);
+    }
+
+    private static void FadeIn(Rect place, Loaded picture)
+    {
+        if (!picture.Texture) return;
+        var before = GUI.color;
+        GUI.color = new Color(before.r, before.g, before.b, before.a * Mathf.Clamp01((Time.unscaledTime - picture.Since) / .15f));
+        GUI.DrawTexture(place, picture.Texture);
+        GUI.color = before;
     }
 
     // Mods without a picture get a slot with their first letter, always in the same colour.

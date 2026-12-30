@@ -11,6 +11,7 @@
 Click the puzzle piece on the map or in the list of characters, or press <kbd>F1</kbd>.
 
 - **See** what each mod does, who made it and what it is able to do on your computer
+- **Browse** all mods from the [mod list](https://github.com/Master3307/BHL-Mod-List), with pictures, and install them with one click
 - **Change settings** while you play
 - **Install and update** mods from their GitHub pages, along with the mods they need
 - **Turn off or remove** mods, without anything staying behind
@@ -19,6 +20,8 @@ Click the puzzle piece on the map or in the list of characters, or press <kbd>F1
 | What it needs and goes well with | Settings |
 | :---: | :---: |
 | <img src="screenshots/needs.png" alt="The list of mods that Creative World needs and goes well with" width="400"> | <img src="screenshots/settings.png" alt="The settings of the cheat menu" width="400"> |
+
+<p align="center"><img src="screenshots/browser.png" alt="The list of all mods, with a picture and the details of one" width="600"></p>
 
 ### Is it safe?
 

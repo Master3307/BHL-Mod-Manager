@@ -4,5 +4,13 @@
   "author": "MrKoby07",
   "homepage": "https://github.com/Master3307/BHL-Mod-Manager",
   "license": "MIT",
-  "updates": "https://github.com/Master3307/BHL-Mod-Manager"
+  "updates": "https://github.com/Master3307/BHL-Mod-Manager",
+  "worksWith": [
+    {
+      "guid": "de.mrkoby07.bhl.pausemenu",
+      "name": "Pause Menu",
+      "link": "https://github.com/Master3307/BHL-Pause-Menu",
+      "about": "Opens the manager from the pause menu too."
+    }
+  ]
 }

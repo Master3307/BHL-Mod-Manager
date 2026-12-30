@@ -10,11 +10,22 @@ using BepInEx.Configuration;
 using HarmonyLib;
 using UnityEngine;
 
+/// <summary>A picture from the internet.</summary>
+public class Loaded
+{
+    /// <summary>Null while it loads, and for good if that failed.</summary>
+    public Texture2D Texture;
+
+    /// <summary>When loading ended, or -1.</summary>
+    public float Since = -1;
+}
+
 /// <summary>Shows, updates, switches and removes mods inside the game.</summary>
-[BepInPlugin("de.mrkoby07.bhl.modmanager", "BHL Mod Manager", "0.1.0")]
+[BepInPlugin("de.mrkoby07.bhl.modmanager", "BHL Mod Manager", "0.2.0")]
 public class ManagerPlugin : BaseUnityPlugin
 {
-    private const string ListLink = "https://raw.githubusercontent.com/Master3307/BHL-Mod-Manager/master/mods.json";
+    // The list of mods is a project of its own, so new mods show up without a new version of the manager.
+    private const string ListFolder = "https://raw.githubusercontent.com/Master3307/BHL-Mod-List/master/";
 
     public static ManagerPlugin Me;
 
@@ -32,6 +43,7 @@ public class ManagerPlugin : BaseUnityPlugin
 
     public ConfigEntry<bool> Look;
 
+    private readonly Dictionary<string, Loaded> pictures = new Dictionary<string, Loaded>();
     private ConfigEntry<KeyCode> key;
     private ConfigEntry<bool> button;
     private bool asked;
@@ -178,7 +190,7 @@ public class ManagerPlugin : BaseUnityPlugin
     {
         asked = true;
         ListNote = "Loading...";
-        yield return Download.Get(ListLink, Download.MaxText, (data, wrong) =>
+        yield return Download.Get(ListFolder + "mods.json", Download.MaxText, (data, wrong) =>
         {
             ListNote = wrong == "missing" ? "The list of mods isn't online yet." : wrong;
             if (wrong == null) Checked = Download.ParseList(Encoding.UTF8.GetString(data));
@@ -190,6 +202,22 @@ public class ManagerPlugin : BaseUnityPlugin
                 if (release != null && release.Version > mod.Version) mod.Update = release;
             });
         }
+    }
+
+    /// <summary>A picture beside the list. The first call starts loading it, later ones give the same object.</summary>
+    public Loaded Picture(string path)
+    {
+        Loaded picture;
+        if (pictures.TryGetValue(path, out picture)) return picture;
+        pictures[path] = picture = new Loaded();
+        StartCoroutine(Download.Get(ListFolder + path, Download.MaxPicture, (data, wrong) =>
+        {
+            picture.Since = Time.unscaledTime;
+            var texture = new Texture2D(2, 2, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
+            if (wrong == null && texture.LoadImage(data)) picture.Texture = texture;
+            else Destroy(texture);
+        }));
+        return picture;
     }
 
     public static string FileName(Mod mod)
