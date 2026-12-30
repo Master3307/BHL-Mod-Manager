@@ -162,7 +162,7 @@ public class Mod
     public void Switch()
     {
         var target = IsOn ? Path + ".off" : Path.Substring(0, Path.Length - ".off".Length);
-        File.Move(Path, target);
+        Rename(Path, target);
         Path = target;
     }
 
@@ -192,7 +192,15 @@ public class Mod
         // Written next to it first: if the disk is full, the old version is still whole.
         var fresh = target + ".new";
         File.WriteAllBytes(fresh, file);
-        if (File.Exists(target)) Aside(target);
+        try
+        {
+            if (File.Exists(target)) Aside(target);
+        }
+        catch (IOException)
+        {
+            File.Delete(fresh);
+            return "Something still uses the old file. Close the game, start it again and try once more.";
+        }
         File.Move(fresh, target);
         return null;
     }
@@ -226,7 +234,15 @@ public class Mod
         // A number, because the same mod can be replaced twice before the game starts again.
         var i = 0;
         while (File.Exists(path + "." + i + Old)) i++;
-        File.Move(path, path + "." + i + Old);
+        Rename(path, path + "." + i + Old);
+    }
+
+    // At a start with new mods, BepInEx reads all of them, and also opens the files they build on, such as our library.
+    // It never closes those again, and Windows doesn't rename open files. They are only needed while it reads.
+    private static void Rename(string from, string to)
+    {
+        TypeLoader.Resolver.Dispose();
+        File.Move(from, to);
     }
 
     /// <summary>Clears away what the last session had to leave.</summary>

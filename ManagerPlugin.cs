@@ -21,7 +21,7 @@ public class Loaded
 }
 
 /// <summary>Shows, updates, switches and removes mods inside the game.</summary>
-[BepInPlugin("de.mrkoby07.bhl.modmanager", "BHL Mod Manager", "1.3.0")]
+[BepInPlugin("de.mrkoby07.bhl.modmanager", "BHL Mod Manager", "1.3.1")]
 public class ManagerPlugin : BaseUnityPlugin
 {
     // The list of mods is a project of its own, so new mods show up without a new version of the manager.
@@ -343,8 +343,9 @@ public class ManagerPlugin : BaseUnityPlugin
                 {
                     wrong = Mod.Install(data, file, Paths.PluginPath, installed, fingerprint, Checked.Any(c => c.sha256 == Safety.Fingerprint(data)), guid);
                 }
-                catch (IOException)
+                catch (IOException e)
                 {
+                    Logger.LogWarning(e.Message);
                     wrong = "The file could not be written. Is the disk full?";
                 }
                 catch (UnauthorizedAccessException)
