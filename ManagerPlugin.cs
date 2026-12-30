@@ -21,7 +21,7 @@ public class Loaded
 }
 
 /// <summary>Shows, updates, switches and removes mods inside the game.</summary>
-[BepInPlugin("de.mrkoby07.bhl.modmanager", "BHL Mod Manager", "1.4.0")]
+[BepInPlugin("de.mrkoby07.bhl.modmanager", "BHL Mod Manager", "1.4.1")]
 public class ManagerPlugin : BaseUnityPlugin
 {
     // The list of mods is a project of its own, so new mods show up without a new version of the manager.
@@ -36,8 +36,8 @@ public class ManagerPlugin : BaseUnityPlugin
     /// <summary>What the checked list has to say instead of mods, or null.</summary>
     public string ListNote = "Loading...";
 
-    /// <summary>A mod was switched, updated, added or removed, which counts from the next start.</summary>
-    public bool Restart;
+    /// <summary>Whether the next start is any different from this one.</summary>
+    public bool Restart { get { return removed || Mods.Any(m => m.Changed); } }
 
     /// <summary>Whether it is asking for new versions right now.</summary>
     public bool Looking;
@@ -51,7 +51,7 @@ public class ManagerPlugin : BaseUnityPlugin
     private readonly Dictionary<string, Changelog> changelogs = new Dictionary<string, Changelog>();
     private ConfigEntry<KeyCode> key;
     private ConfigEntry<bool> button;
-    private bool asked, shared;
+    private bool asked, shared, removed;
 
     private void Awake()
     {
@@ -105,7 +105,11 @@ public class ManagerPlugin : BaseUnityPlugin
 
     public void OpenMenu()
     {
-        if (Mods == null) Mods = Mod.All(Paths.PluginPath);
+        if (Mods == null)
+        {
+            Mods = Mod.All(Paths.PluginPath);
+            foreach (var mod in Mods) mod.WasOn = mod.IsOn;
+        }
         FindProblems();
         Panel.Toggle<ManagerPanel>();
         if (asked || !Look.Value) return;
@@ -178,8 +182,14 @@ public class ManagerPlugin : BaseUnityPlugin
     {
         mod.Switch();
         Say("Turned " + (mod.IsOn ? "on " : "off ") + mod.Name);
-        mod.Changed = mod.IsOn != (bool)mod.Running;
-        Restart = true;
+    }
+
+    public void Remove(Mod mod)
+    {
+        mod.Remove(Paths.ConfigPath);
+        Mods.Remove(mod);
+        if (mod.WasOn) removed = true;
+        Say("Removed " + mod.Name + " " + mod.Version);
     }
 
     /// <summary>Installs and switches on everything a mod needs, and what that needs in turn.</summary>
@@ -218,7 +228,8 @@ public class ManagerPlugin : BaseUnityPlugin
             }
         }
         var ready = Find(guid);
-        if (ready != null) say(ready.Name + (tried.Count == 0 ? " is" : " and all it needs are") + " there the next time you start the game.");
+        if (ready != null && !ready.Changed && !tried.Any(t => Find(t).Changed)) say(ready.Name + (ready.IsOn ? " is on, as before." : " is still turned off."));
+        else if (ready != null) say(ready.Name + (tried.Count == 0 ? " is" : " and all it needs are") + " there the next time you start the game.");
     }
 
     /// <summary>Installs every new version that was found, one after the other. One that fails doesn't stop the rest.</summary>
@@ -242,7 +253,7 @@ public class ManagerPlugin : BaseUnityPlugin
             else yield return Complete(mod.Guid, text => answer = text);
             if (mod.Update == null && Lacks(Find(mod.Guid))) failed.Add(answer);
         }
-        say(failed.Count > 0 ? string.Join(" ", failed.ToArray()) : "Everything is up to date the next time you start the game.");
+        say(failed.Count > 0 ? string.Join(" ", failed.ToArray()) : Restart ? "Everything is up to date the next time you start the game." : "Everything is up to date.");
     }
 
     // The checked list comes first. The link in the mod's own description is only for what isn't on it.
@@ -364,21 +375,18 @@ public class ManagerPlugin : BaseUnityPlugin
                 say(wrong == "missing" ? "The file is not there any more." : wrong);
                 return;
             }
-            if (installed != null) installed.Changed = true;
+            if (installed != null) installed.Replaced = true;
             if (installed != null) installed.Update = null;
-            Restart = true;
             // Read anew, because the new version may say other things about itself. Links already found are kept.
             var before = Mods;
             Mods = Mod.All(Paths.PluginPath);
             foreach (var mod in Mods)
             {
                 var same = before.FirstOrDefault(m => m.Guid == mod.Guid);
-                if (same == null) mod.Changed = true;
-                else
-                {
-                    mod.Update = same.Update;
-                    mod.Changed = same.Changed;
-                }
+                if (same == null) continue;
+                mod.Update = same.Update;
+                mod.WasOn = same.WasOn;
+                mod.Replaced = same.Replaced;
             }
             say("Installed. It is there the next time you start the game.");
         });

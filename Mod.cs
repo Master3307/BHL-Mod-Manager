@@ -54,8 +54,11 @@ public class Mod
     /// <summary>The next version, once one is known.</summary>
     public Release Update;
 
-    /// <summary>Removed or replaced since the game started. What runs is still the old one.</summary>
-    public bool Changed;
+    /// <summary>Whether the game started with it, and whether its file is another one since.</summary>
+    public bool WasOn, Replaced;
+
+    /// <summary>Whether the next start is any different for it. Switched off and on again, everything is as before.</summary>
+    public bool Changed { get { return IsOn != WasOn || IsOn && Replaced; } }
 
     private Texture2D icon;
 
@@ -173,7 +176,6 @@ public class Mod
         // Otherwise a running mod could write its settings again.
         if (Running) Running.Config.SaveOnConfigSet = false;
         File.Delete(System.IO.Path.Combine(settings, Guid + ".cfg"));
-        Changed = true;
     }
 
     /// <summary>

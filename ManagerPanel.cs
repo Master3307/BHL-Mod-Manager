@@ -241,7 +241,7 @@ public partial class ManagerPanel : Panel
                 // What can't start without it goes off too, instead of failing at the next start.
                 foreach (var one in users) manager.Switch(one);
                 manager.Switch(mod);
-                note = mod.Name + (users.Count > 0 ? " is off from the next start of the game, and so is " + names + ", which needs it." : " is off from the next start of the game.");
+                note = mod.Name + (!mod.Changed && !users.Any(u => u.Changed) ? " is off, as before." : users.Count > 0 ? " is off from the next start of the game, and so is " + names + ", which needs it." : " is off from the next start of the game.");
             }
         });
         var middle = new Rect(x + third + 10, 456, third, 54);
@@ -296,11 +296,8 @@ public partial class ManagerPanel : Panel
                 return;
             }
             sure = false;
-            mod.Remove(Paths.ConfigPath);
-            manager.Mods.Remove(mod);
-            manager.Restart = true;
-            manager.Say("Removed " + mod.Name + " " + mod.Version);
-            note = mod.Name + " is gone from the next start of the game.";
+            manager.Remove(mod);
+            note = mod.Name + (mod.WasOn ? " is gone from the next start of the game." : " is gone.");
         });
     }
 
