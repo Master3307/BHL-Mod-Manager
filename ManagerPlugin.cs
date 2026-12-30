@@ -21,7 +21,7 @@ public class Loaded
 }
 
 /// <summary>Shows, updates, switches and removes mods inside the game.</summary>
-[BepInPlugin("de.mrkoby07.bhl.modmanager", "BHL Mod Manager", "1.3.1")]
+[BepInPlugin("de.mrkoby07.bhl.modmanager", "BHL Mod Manager", "1.4.0")]
 public class ManagerPlugin : BaseUnityPlugin
 {
     // The list of mods is a project of its own, so new mods show up without a new version of the manager.
@@ -96,6 +96,11 @@ public class ManagerPlugin : BaseUnityPlugin
     {
         Log.Update();
         if (Input.GetKeyDown(key.Value)) OpenMenu();
+    }
+
+    private void OnApplicationQuit()
+    {
+        Restarter.WhenQuitting();
     }
 
     public void OpenMenu()

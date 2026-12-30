@@ -249,6 +249,16 @@ public class Mod
     public static void CleanUp(string folder)
     {
         foreach (var path in Directory.GetFiles(folder, "*", SearchOption.AllDirectories))
-            if (Regex.IsMatch(path, @"\.dll(\.off)?\.(\d+\.old|new)$")) File.Delete(path);
+            if (Regex.IsMatch(path, @"\.dll(\.off)?\.(\d+\.old|new)$"))
+            {
+                try
+                {
+                    File.Delete(path);
+                }
+                catch (Exception)
+                {
+                    // After a restart, the last game may still be closing. The next start gets it.
+                }
+            }
     }
 }

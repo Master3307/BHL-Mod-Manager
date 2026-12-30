@@ -15,6 +15,7 @@ Click the puzzle piece on the map or in the list of characters, or press <kbd>F1
 - **Read the changelog** of a mod: what was new in each version, also in old ones
 - **Change settings** while you play
 - **Install and update** mods from their GitHub pages, along with the mods they need. "Update all" does it in one click, and "Look for updates" asks again whenever you like.
+- **Restart** the game with one click when something new is waiting
 - **Choose keys:** all keys of all mods on one page, with a warning when two are the same
 - **Read the log:** what your mods did and what went wrong, or open a console window beside the game
 - **Turn off or remove** mods, without anything staying behind
@@ -35,6 +36,8 @@ Click the puzzle piece on the map or in the list of characters, or press <kbd>F1
 The manager only downloads from GitHub, and only installs files that match GitHub's fingerprint. Before that, it looks at what a mod could do. Mods that can start programs, use Windows directly, change the registry or load hidden code are refused.
 
 This finds the usual tricks and not everything. Only add mods from people you trust.
+
+The manager itself can start one program: the game, when you click "Restart".
 
 <h2>⚙️・Settings</h2>
 

@@ -21,7 +21,7 @@ public partial class ManagerPanel : Panel
 
     private ManagerPlugin manager;
     private string note;
-    private bool sure, busy, others;
+    private bool sure, busy, others, leave;
     private int othersScroll;
 
     // The changelog on the right side, while one is open.
@@ -156,7 +156,7 @@ public partial class ManagerPanel : Panel
             follow = true;
             chosen = scroll = 0;
             note = null;
-            sure = others = false;
+            sure = others = leave = false;
             changes = null;
         }
         if (tab == 0) DrawMine();
@@ -175,7 +175,7 @@ public partial class ManagerPanel : Panel
             draw(i, place);
             if (!Pressed(place)) return;
             chosen = i;
-            sure = others = false;
+            sure = others = leave = false;
             changes = null;
             note = null;
         });
@@ -254,10 +254,12 @@ public partial class ManagerPanel : Panel
         RemoveButton(new Rect(x + 2 * (third + 10), 456, third, 54), mod);
         var updates = mods.Count(m => m.Update != null);
         var right = new Rect(Width - 330, 588, 280, 60);
-        var again = updates > 0 ? new Rect(Width - 530, 588, 190, 60) : right;
+        var left = new Rect(Width - 530, 588, 190, 60);
+        var again = updates > 0 ? left : right;
+        if (manager.Restart) RestartButton(left, updates == 0);
         if (updates > 0 && Button(right, "Update all (" + updates + ")", true, 23, !busy)) Run(manager.UpdateAll(say => note = say));
-        if (Button(again, manager.Looking ? "Looking..." : updates > 0 ? "Look again" : "Look for updates", false, 23, !busy && !manager.Looking)) Run(LookAgain());
-        Note(note ?? (problem != "" ? problem : manager.Restart ? "Start the game again to see your changes." : "Click a mod to see what it does."), again.x - 60);
+        if (!(manager.Restart && updates > 0) && Button(again, manager.Looking ? "Looking..." : updates > 0 ? "Look again" : "Look for updates", false, 23, !busy && !manager.Looking)) Run(LookAgain());
+        Note(note ?? (problem != "" ? problem : manager.Restart ? "Start the game again to see your changes." : "Click a mod to see what it does."), (manager.Restart ? left : again).x - 60);
     }
 
     private System.Collections.IEnumerator LookAgain()
@@ -266,6 +268,19 @@ public partial class ManagerPanel : Panel
         yield return manager.Ask();
         var found = manager.Mods.Count(m => m.Update != null);
         note = manager.ListNote ?? (found == 0 ? "All your mods are up to date." : found == 1 ? "There is one update." : "There are " + found + " updates.");
+    }
+
+    // Asks once more only where something would be lost.
+    private void RestartButton(Rect place, bool main)
+    {
+        if (!Button(place, leave ? "Really restart?" : "Restart", main || leave, 23, !busy)) return;
+        if (leave || !Restarter.LosesProgress)
+        {
+            Restarter.Restart();
+            return;
+        }
+        leave = true;
+        note = "What you did in this place is lost, because the game only saves on the map. Click again if you are sure.";
     }
 
     // Asks once more before it does anything.
