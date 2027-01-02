@@ -465,9 +465,21 @@ public partial class ManagerPanel : Panel
 
         var link = GUIUtility.systemCopyBuffer;
         var usable = Download.Project(link) != null;
-        if (Button(new Rect(Width - 330, 588, 280, 60), "Add from copied link", false, 23, usable && !busy)) Run(FromLink(link));
+        if (Button(new Rect(Width - 330, 550, 280, 56), manager.Looking ? "Looking..." : "Look for new mods", false, 23, !busy && !manager.Looking)) Run(LookForMods());
+        if (Button(new Rect(Width - 330, 616, 280, 56), "Add from copied link", false, 23, usable && !busy)) Run(FromLink(link));
         var tested = list.Length > 0 ? ManagerPlugin.Other(list[chosen].game) : null;
-        Note(note ?? (tested != null ? list[chosen].name + Tested(tested) : null) ?? "Other mods: copy the link of their GitHub page, then click the button. Only add mods from people you trust. The check finds common tricks, but not everything.", Width - 390);
+        Note(note ?? (tested != null ? list[chosen].name + Tested(tested) : null) ?? "Other mods: copy the link of their GitHub page, then click the lower button. Only add mods from people you trust. The check finds common tricks, but not everything.", Width - 390);
+    }
+
+    private System.Collections.IEnumerator LookForMods()
+    {
+        note = "Looking for new mods...";
+        var before = manager.Checked.Select(c => c.guid).ToArray();
+        yield return manager.Ask();
+        // New ones come in between, so the chosen mod may have another place now.
+        if (chosen < before.Length) chosen = Mathf.Max(0, Array.FindIndex(manager.Checked, c => c.guid == before[chosen]));
+        var fresh = manager.Checked.Where(c => !before.Contains(c.guid)).Select(c => c.name).ToArray();
+        note = manager.ListNote ?? (fresh.Length == 0 ? "Nothing new on the list. A very new mod can take a few minutes to show up." : "New on the list: " + string.Join(", ", fresh) + ".");
     }
 
     private System.Collections.IEnumerator FromLink(string link)
