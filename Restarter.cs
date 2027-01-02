@@ -18,7 +18,8 @@ public static class Restarter
     public static void Restart(bool withMods = true)
     {
         mods = withMods;
-        var map = withMods ? Find("MotherBrain_Map") : null;
+        // In a place, the inventory is a second map without a player on it. There is nothing to save there.
+        var map = withMods && !LosesProgress ? Find("MotherBrain_Map") : null;
         // The same as the game's own way from the map back to the characters.
         if (map)
         {
