@@ -9,14 +9,16 @@ using Object = UnityEngine.Object;
 /// <summary>Closes the game and starts it again, because mods only change with a new start.</summary>
 public static class Restarter
 {
-    private static bool wanted;
+    private static bool wanted, mods;
 
     /// <summary>In a place, the game keeps nothing until the player is back on the map.</summary>
     public static bool LosesProgress { get { return Find("MotherBrain_Ground"); } }
 
-    public static void Restart()
+    /// <param name="withMods">Without them, it is the way out after a crash, and then nothing is saved either.</param>
+    public static void Restart(bool withMods = true)
     {
-        var map = Find("MotherBrain_Map");
+        mods = withMods;
+        var map = withMods ? Find("MotherBrain_Map") : null;
         // The same as the game's own way from the map back to the characters.
         if (map)
         {
@@ -37,7 +39,7 @@ public static class Restarter
         if (!wanted) return;
         var start = new ProcessStartInfo(Paths.ExecutablePath, Join(Environment.GetCommandLineArgs().Skip(1).ToArray())) { UseShellExecute = false, WorkingDirectory = Paths.GameRootPath };
         // BepInEx's loader leaves notes for itself here. With them, the next game would start without mods.
-        foreach (var name in start.EnvironmentVariables.Keys.Cast<string>().Where(k => k.StartsWith("DOORSTOP_", StringComparison.OrdinalIgnoreCase)).ToArray())
+        if (mods) foreach (var name in start.EnvironmentVariables.Keys.Cast<string>().Where(k => k.StartsWith("DOORSTOP_", StringComparison.OrdinalIgnoreCase)).ToArray())
             start.EnvironmentVariables.Remove(name);
         Process.Start(start);
     }

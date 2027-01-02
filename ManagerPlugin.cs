@@ -21,7 +21,7 @@ public class Loaded
 }
 
 /// <summary>Shows, updates, switches and removes mods inside the game.</summary>
-[BepInPlugin("de.mrkoby07.bhl.modmanager", "BHL Mod Manager", "1.5.0")]
+[BepInPlugin("de.mrkoby07.bhl.modmanager", "BHL Mod Manager", "1.6.0")]
 public class ManagerPlugin : BaseUnityPlugin
 {
     // The list of mods is a project of its own, so new mods show up without a new version of the manager.
@@ -60,6 +60,7 @@ public class ManagerPlugin : BaseUnityPlugin
     {
         Me = this;
         Log.Start();
+        Crash.Begin(gameObject);
         key = Config.Bind("General", "Key", KeyCode.F1, "Opens and closes the mod manager.");
         button = Config.Bind("General", "Show the button", true, "The puzzle piece on the map and with your characters.");
         Look = Config.Bind("Updates", "Look for updates", true, "Looks for new versions when you open the manager for the first time after a start. Nothing is installed by itself.");
@@ -104,6 +105,7 @@ public class ManagerPlugin : BaseUnityPlugin
 
     private void OnApplicationQuit()
     {
+        Crash.End();
         Restarter.WhenQuitting();
     }
 

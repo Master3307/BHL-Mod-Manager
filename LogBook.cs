@@ -133,6 +133,7 @@ public class LogBook : ILogListener
                 return;
             }
             lines.Add(line);
+            Crash.Note(line.ToString());
             if (lines.Count > Most) lines.RemoveAt(0);
         }
         // BepInEx leaves these out of its file unless told otherwise, and then nobody could see why a mod failed.

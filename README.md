@@ -17,6 +17,7 @@ Click the puzzle piece on the map or in the list of characters, or press <kbd>F1
 - **Install and update** mods from their GitHub pages, along with the mods they need. "Update all" does it in one click, and "Look for updates" asks again whenever you like.
 - **Restart** the game with one click when something new is waiting
 - **Choose keys:** all keys of all mods on one page, with a warning when two are the same
+- **Get out of a crash:** if an error leaves the game stuck, you are back with your characters and can copy a report or start once without mods
 - **Read the log:** what your mods did and what went wrong, or open a console window beside the game
 - **Turn off or remove** mods, without anything staying behind
 - **After a game update,** see which mods weren't tested with your version of the game, and which ones fail
