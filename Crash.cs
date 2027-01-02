@@ -143,7 +143,7 @@ public class Crash : MonoBehaviour
             CrashPanel.Show("The game got stuck while loading.", "That is why you are back with your characters. What happened since the last save is lost." + guess
                 + " If it happens every time with this character, start without mods and change the armor, or get an older copy back with the Save Editor.", text, report, false);
         }
-        else CrashPanel.Show("An error stopped part of the game.", "If nothing answers any more, go back to your characters. What happened since the last save is then lost. If all still works, just close this window." + guess, text, report, scene != "fileIO");
+        else CrashPanel.Show("An error stopped part of the game.", "If nothing answers any more, go back to your characters. What happened since the last save is then lost. If all still works, just close this window." + guess, text, report, true);
         busy = false;
     }
 
